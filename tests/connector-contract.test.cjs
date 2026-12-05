@@ -48,16 +48,16 @@ test('les soldes, quotas et dates incohérents sont des dérives de schéma', ()
   }
 });
 
-test('un relevé vide est refusé, sauf le Free Ollama explicitement sans montant', () => {
+test('un relevé vide est refusé, même lorsqu’il ne porte qu’un forfait', () => {
   assert.equal(validateSnapshot('test', snapshot({ balances: [], quotaWindows: [] }), NOW).ok, false);
-  assert.equal(validateSnapshot('ollama', snapshot({ balances: [], quotaWindows: [], planTier: 'free' }), NOW).ok, true);
+  assert.equal(validateSnapshot('test', snapshot({ balances: [], quotaWindows: [], planTier: 'free' }), NOW).ok, false);
 });
 
 test('les erreurs connues sont classées sans perdre le code source', () => {
   const mapping = [
     [{ code: 'auth-rate-limit' }, ERROR_CODES.AUTH_RATE_LIMITED],
     [{ code: 'API_RATE_LIMIT' }, ERROR_CODES.RATE_LIMITED],
-    [{ code: 'OLLAMA_SIGNIN' }, ERROR_CODES.AUTH_REQUIRED],
+    [{ code: 'account_login_pending' }, ERROR_CODES.AUTH_REQUIRED],
     [{ code: 'SCHEMA_DRIFT' }, ERROR_CODES.SCHEMA_DRIFT],
     [{ message: 'Aucun quota retourné par le fournisseur.' }, ERROR_CODES.PARSER_EMPTY],
     [{ message: 'fetch failed' }, ERROR_CODES.NETWORK],
@@ -105,7 +105,6 @@ test('la stratégie reflète la session réellement utilisée', () => {
   assert.equal(strategyFor({ id: 'claude', accountSession: { kind: 'claude-live-local' } }), 'claude-direct');
   assert.equal(strategyFor({ id: 'claude', accountSession: { kind: 'claude-desktop-local' } }), 'claude-desktop');
   assert.equal(strategyFor({ id: 'openai' }, {}), 'openai-codex');
-  assert.equal(strategyFor({ id: 'ollama' }, {}), 'ollama-browser');
   assert.equal(strategyFor({ id: 'openrouter' }, { openrouter: { mode: 'api' } }), 'api-key');
   assert.equal(strategyFor({ id: 'zai' }, { zai: { mode: 'account', browserAccount: true } }), 'browser-session');
 });

@@ -463,15 +463,14 @@ test('les smoke tests couvrent les non-régressions critiques de la refonte 0.3'
     'quick-fact',          // widget vertical : une ligne par information
     'quick-fact-label',    // libellés Hebdo/Horaire/Hebdo Fable/Hebdo Argon
     'quick-level',         // widget vertical : niveau en toutes lettres
-    'Limite Free',         // Ollama : limite Free visible
-    'Crédits achetés',     // Ollama : réserve de crédits visible
+    'state.before-ollama-removal.json', // migration : copie avant retrait d’Ollama
+    'Ollama retiré',       // retrait : aucune carte, aucune IPC
     'scrollHeight',        // widget vertical : vérification du non-défilement
     'setSize(360, 320)',   // widget vertical : défilement seulement si dépassement
     'apiCooldowns',        // cooldowns 429 persistés
     'accountSession',      // sessions conservées puis invalidées
     'USERPROFILE',         // isolation Claude Code (pas de profil réel)
-    'openOllamaEmail',     // session Ollama écrite avant le fetch
-    'Couvre P0-5/P0-6',    // traçabilité explicite des scénarios
+    'quick-stale',         // relevé à vérifier marqué dans le widget
   ];
   for (const marker of dashboardMarkers) assert.ok(dashboard.includes(marker), `scripts/smoke.cjs doit couvrir « ${marker} ».`);
   const claudeMarkers = ['deny-token', 'offline', 'fixture-live-access', 'Prochain essai automatique', 'toutes les 5 minutes', 'USERPROFILE', 'auth-rate-limit', 'claude-desktop-local'];
@@ -549,15 +548,13 @@ test('le widget vertical complet 360×660 est couvert par les smokes', async () 
     'quick-fact-label',       // libellés Hebdo/Horaire/Hebdo Fable/Hebdo Argon
     'quick-fact-value',       // valeurs colorées par niveau
     'quick-level',            // chip de niveau textuelle
-    'quick-count',            // 10 comptes · 6 abonnements · 4 API
+    'quick-count',            // 11 comptes · 8 abonnements · 3 API
     'scrollHeight',           // non-défilement mesuré
     '360, 660',               // taille par défaut vérifiée
     'setSize(360, 320)',      // défilement fin en cas de dépassement
     'widget-scroll-360x320.png',
     'quick-stale',            // relevé à vérifier, jamais d'âge permanent
     '24 && rowBox.height <= 130', // lignes verticales de hauteur variable
-    'Limite Free',            // Ollama affiché avec sa limite
-    'Crédits achetés',        // Ollama affiché avec sa réserve
     'Hebdo Argon'
   ];
   for (const marker of markers) assert.ok(dashboard.includes(marker), `scripts/smoke.cjs doit couvrir « ${marker} ».`);
@@ -628,7 +625,7 @@ test('l’identité Lasmium est présente dans le renderer et les assets', async
 test('les libellés segmentés et les chips sont couverts par les smokes', async () => {
   const dashboard = await read('scripts/smoke.cjs');
   const resources = await read('scripts/smoke-resource-status.cjs');
-  const dashboardMarkers = ['Hebdo', 'Horaire', 'Hebdo Fable', 'Hebdo Argon', 'quick-fact-label', 'quick-fact-value', 'level-pill', 'Ressource suffisante', 'Donnée indisponible', 'document.fonts.check', 'tabular-nums', 'InterVariable.woff2', 'LICENSE-Inter.txt', 'Limite Free', 'Crédits achetés'];
+  const dashboardMarkers = ['Hebdo', 'Horaire', 'Hebdo Fable', 'Hebdo Argon', 'quick-fact-label', 'quick-fact-value', 'level-pill', 'Ressource suffisante', 'Donnée indisponible', 'document.fonts.check', 'tabular-nums', 'InterVariable.woff2', 'LICENSE-Inter.txt'];
   for (const marker of ['USD', 'CNY']) assert.ok(dashboard.includes(marker), `scripts/smoke.cjs doit couvrir les soldes multi-devises « ${marker} ».`);
   for (const marker of dashboardMarkers) assert.ok(dashboard.includes(marker), `scripts/smoke.cjs doit couvrir « ${marker} ».`);
   const resourceMarkers = ['Limite horaire atteinte', 'Limite hebdo Argon atteinte', 'quickLabel', 'quick-fact', 'quick-fact-value'];

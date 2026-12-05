@@ -1,8 +1,8 @@
 /* Lasmium TOKENS-HUB — widget compact (renderer).
  * Faits par fournisseur, lignes verticales et en-tête du widget ?mode=quick.
  * Pur affichage : lit l'état global fourni par app.js, ne modifie rien, aucun accès réseau.
- * Dépend de ui-core.js (escapeHtml, icon, money, logo, levelPill, fullDateTime,
- * ollamaFree), de views-shell.js (brand), de views-cards.js (quotaStatusPeriods,
+ * Dépend de ui-core.js (escapeHtml, icon, money, logo, levelPill, fullDateTime),
+ * de views-shell.js (brand), de views-cards.js (quotaStatusPeriods,
  * quotaPeriodLabel, providerResourceLevel, resourceUnverified), du global
  * ResourceLevels (lib/) et des globals d'app.js (state, syncing) au moment du rendu.
  * renderQuick (app.js) assemble quickHeader et quickAccountRow.
@@ -19,25 +19,6 @@ function quickFact(label, value, levelName) {
   return { label, value, levelName };
 }
 function quickSubscriptionFacts(provider) {
-  if (provider.id === 'ollama') {
-    const facts = [];
-    const quota = provider.snapshot?.quotaRemaining;
-    if (typeof quota === 'number' && Number.isFinite(quota)) {
-      const remaining = Math.max(0, Math.min(100, quota));
-      facts.push(quickFact('Limite Free', remaining + '<small>%</small>', ResourceLevels.level(remaining, '%')));
-    } else if (provider.snapshot) {
-      facts.push(quickFact('Limite Free', 'non communiquée', 'unknown'));
-    }
-    // Réserve de crédits achetés : affichée dès qu'un montant USD valide existe,
-    // quel que soit le connecteur qui l'a produit (clé `usageCredits` du snapshot).
-    const reserve = provider.snapshot?.usageCredits;
-    if (reserve && reserve.currency === 'USD' && typeof reserve.remaining === 'number'
-      && Number.isFinite(reserve.remaining) && reserve.remaining >= 0) {
-      facts.push(quickFact('Crédits achetés', money(reserve.remaining, 'USD'),
-        ResourceLevels.level(reserve.remaining, 'USD')));
-    }
-    return facts.length ? facts : [quickFact('Quota', 'Indisponible', 'unknown')];
-  }
   const facts = [];
   for (const period of quotaStatusPeriods(provider)) {
     const remaining = period.quota?.remaining;
@@ -99,7 +80,7 @@ function quickAccountRow(provider) {
     + ' title="' + escapeHtml([label, ...details].join(' — ')) + '">'
     + '<span class="quick-row-head"><span class="quick-provider">'
     + logo(provider, true) + '<span class="provider-name">' + escapeHtml(provider.name)
-    + (ollamaFree(provider) ? ' · Free' : '') + '</span></span>'
+    + '</span></span>'
     + (inlineFact ? '<span class="quick-fact quick-fact-inline">'
       + '<span class="quick-fact-label">' + escapeHtml(inlineFact.label) + '</span>'
       + '<span class="quick-fact-value resource-' + inlineFact.levelName + '">'

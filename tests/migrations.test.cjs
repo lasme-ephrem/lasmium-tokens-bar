@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createSeed } = require('../lib/seed.cjs');
-const { removeUnusedProviders, addClaude, normalizeProviderPresentation } = require('../lib/migrations.cjs');
+const { removeUnusedProviders, addClaude, addSubscriptionProviders, normalizeProviderPresentation } = require('../lib/migrations.cjs');
 const { removeImportMetadata } = require('../lib/migrations.cjs');
 const { normalizeThemeSettings, addApiCooldowns, MAX_API_COOLDOWNS } = require('../lib/migrations.cjs');
 
@@ -44,18 +44,58 @@ test('OrcaRouter is removed in 0.6.17 with its history, health and cooldowns; ev
   assert.equal(createSeed().providers.some(p => p.id === 'orcarouter'), false, 'plus proposé aux nouvelles installations');
 });
 
+test('Ollama is removed in 0.6.22 with its history, health and cooldowns; everything else survives', () => {
+  const original = createSeed();
+  original.providers.push({ id: 'ollama', type: 'subscription', active: true, subscriptionStatus: 'expired', accountSession: { kind: 'ollama-credits' }, snapshot: { source: 'api', connectorVersion: 'ollama-monthly-credits-v1', planTier: 'free' } });
+  original.history = [{ providerId: 'ollama', quotaRemaining: 100 }, { providerId: 'deepseek', balances: [{ remaining: 8.43 }] }];
+  original.connectorHealth = { ollama: { state: 'ok' }, deepseek: { state: 'ok' } };
+  original.apiCooldowns = { 'ollama:empreinte': 1, 'deepseek:empreinte': 2 };
+  const before = structuredClone(original);
+  const result = removeUnusedProviders(original);
+  assert.equal(result.changed, true);
+  assert.deepEqual(result.state.providers, before.providers.filter(p => p.id !== 'ollama'));
+  assert.deepEqual(result.state.history, [before.history[1]]);
+  assert.deepEqual(result.state.connectorHealth, { deepseek: { state: 'ok' } });
+  assert.deepEqual(result.state.apiCooldowns, { 'deepseek:empreinte': 2 });
+  assert.deepEqual(result.state.settings, before.settings);
+  assert.deepEqual(original, before, 'la migration ne modifie pas l’état source');
+  assert.equal(removeUnusedProviders(result.state).changed, false);
+  assert.equal(createSeed().providers.some(p => p.id === 'ollama'), false, 'plus proposé aux nouvelles installations');
+});
+test('OpenCode Go, GitHub Copilot and Mistral Vibe join older inventories once, with their seed profile', () => {
+  const state = createSeed();
+  state.providers = state.providers.filter(p => !['opencode-go', 'copilot', 'mistral-vibe'].includes(p.id));
+  state.history = [{ providerId: 'openai', quotaRemaining: 62 }];
+  const before = structuredClone(state);
+  const result = addSubscriptionProviders(state);
+  assert.equal(result.changed, true);
+  assert.deepEqual(result.state.providers.map(p => p.id), [...before.providers.map(p => p.id).slice(0, 5), 'opencode-go', 'copilot', 'mistral-vibe', ...before.providers.map(p => p.id).slice(5)]);
+  for (const id of ['opencode-go', 'copilot', 'mistral-vibe']) {
+    const added = result.state.providers.find(p => p.id === id);
+    assert.equal(added.type, 'subscription');
+    assert.equal(added.subscriptionStatus, 'active');
+    assert.equal(added.snapshot, null, 'aucun relevé inventé');
+  }
+  assert.deepEqual(result.state.history, before.history);
+  assert.deepEqual(state, before);
+  assert.equal(addSubscriptionProviders(result.state).changed, false, 'migration idempotente');
+  assert.equal(addSubscriptionProviders(createSeed()).changed, false, 'les nouvelles installations les ont déjà');
+});
 test('Removing unused providers preserves remaining subscriptions, remaining balances, settings and history', () => {
   const original = createSeed();
   original.providers.find(p => p.id === 'openai').plan = 'Personal edited plan';
   original.providers.find(p => p.id === 'deepseek').snapshot = { balances: [{ currency: 'USD', remaining: 8.43 }] };
-  original.providers.push({ id: 'tokenrouter', type: 'api' }, { id: 'opencode-zen', type: 'api' }, { id: 'qwen', type: 'subscription' }, { id: 'opencode-go', type: 'subscription' });
+  // `opencode-go` n’est plus retiré : il revient comme abonnement en 0.6.22.
+  original.providers.push({ id: 'tokenrouter', type: 'api' }, { id: 'opencode-zen', type: 'api' }, { id: 'qwen', type: 'subscription' });
   original.history.push({ providerId: 'deepseek', balances: [{ remaining: 8.43 }] }, { providerId: 'openai', quotaRemaining: 62 }, { providerId: 'tokenrouter', balances: [] }, { providerId: 'qwen', balances: [] }, { providerId: 'opencode-go', quotaRemaining: 10 });
   const before = structuredClone(original);
   const result = removeUnusedProviders(original);
   assert.equal(result.changed, true);
-  assert.equal(result.state.providers.length, 9);
-  assert.deepEqual(result.state.providers, before.providers.slice(0, 9));
-  assert.deepEqual(result.state.history, before.history.slice(0, 2));
+  assert.equal(result.state.providers.length, 11);
+  assert.deepEqual(result.state.providers, before.providers.filter(p => !['tokenrouter', 'opencode-zen', 'qwen'].includes(p.id)));
+  assert.ok(result.state.providers.some(p => p.id === 'opencode-go'), 'un abonnement réintroduit n’est jamais purgé');
+  assert.ok(result.state.history.some(entry => entry.providerId === 'opencode-go'), 'son historique est conservé lui aussi');
+  assert.deepEqual(result.state.history.slice(0, 2), before.history.slice(0, 2));
   assert.deepEqual(result.state.settings, before.settings);
   assert.deepEqual(original, before);
   assert.equal(removeUnusedProviders(result.state).changed, false);
@@ -67,7 +107,7 @@ test('Removing Gemini web preserves other accounts and drops the obsolete strate
   state.strategy={enabled:false,contributor:false,inputTokens:4321,disabledRoutes:['openrouter:luna'],subscriptionModels:{gemini:'geminiFlash',ollama:'kimi','antigravity-gemini':'geminiFlash'}};
   const before=structuredClone(state), result=removeUnusedProviders(state);
   assert.equal(result.changed,true);
-  assert.equal(result.state.providers.length,9);
+  assert.equal(result.state.providers.length,11);
   assert.deepEqual(result.state.providers,before.providers.filter(p=>p.id!=='gemini'));
   assert.deepEqual(result.state.history,[before.history[1]]);
   // La fonctionnalité d'ordre de consommation est retirée : le champ disparaît.
@@ -102,7 +142,7 @@ test('Adding Claude to older inventory preserves account settings, history and u
   state.history=[{providerId:'zai',quotaRemaining:21}];
   const before=structuredClone(state), result=addClaude(state);
   assert.equal(result.changed,true);
-  assert.equal(result.state.providers.length,9);
+  assert.equal(result.state.providers.length,11);
   assert.deepEqual(result.state.providers.filter(p=>p.id!=='claude'),before.providers);
   assert.deepEqual(result.state.history,before.history);
   assert.deepEqual(result.state.settings,before.settings);
@@ -139,8 +179,8 @@ test('Provider presentation migration reorders subscriptions and renames without
   state.history = [{ providerId: 'claude', quotaRemaining: 83 }];
   const before = structuredClone(state), result = normalizeProviderPresentation(state);
   assert.equal(result.changed, true);
-  assert.deepEqual(result.state.providers.slice(0, 6).map(p => p.id), ['openai','claude','grok','antigravity','zai','ollama']);
-  assert.deepEqual(result.state.providers.slice(0, 6).map(p => p.name), ['OpenAI GPT','Anthropic Claude','xAI Grok','Antigravity','Z.ai','Ollama']);
+  assert.deepEqual(result.state.providers.slice(0, 8).map(p => p.id), ['openai','claude','grok','antigravity','zai','opencode-go','copilot','mistral-vibe']);
+  assert.deepEqual(result.state.providers.slice(0, 8).map(p => p.name), ['OpenAI GPT','Anthropic Claude','xAI Grok','Antigravity','Z.ai','OpenCode Go','GitHub Copilot','Mistral Vibe']);
   assert.deepEqual(result.state.providers.filter(p => p.type === 'api'), before.providers.filter(p => p.type === 'api'));
   for (const p of result.state.providers) {
     const original = before.providers.find(o => o.id === p.id);
@@ -203,8 +243,6 @@ test('0.6.9 : la fiche ne garde que forfait, prix, fréquence et échéance, san
     accountSession: { kind: 'openai-codex' }, snapshot: { source: 'api', updatedAt: 't', balances: [] } });
   const grok = state.providers.find(p => p.id === 'grok');
   Object.assign(grok, { subscriptionStatus: 'paused', active: true });
-  const ollama = state.providers.find(p => p.id === 'ollama');
-  Object.assign(ollama, { subscriptionStatus: 'paused' });
   const deepseek = state.providers.find(p => p.id === 'deepseek');
   deepseek.active = false;
   const result = simplifySubscriptionFields(state);
@@ -217,7 +255,6 @@ test('0.6.9 : la fiche ne garde que forfait, prix, fréquence et échéance, san
   assert.deepEqual(migrated.openai.accountSession, { kind: 'openai-codex' });
   assert.equal(migrated.openai.snapshot.source, 'api');
   assert.deepEqual([migrated.grok.subscriptionStatus, migrated.grok.active], ['expired', false], 'en pause → « je n’ai plus cet abonnement »');
-  assert.deepEqual([migrated.ollama.subscriptionStatus, migrated.ollama.active], ['expired', true], 'Ollama reste suivi en Free');
   assert.equal(migrated.deepseek.active, true, 'un accès API revient dans le suivi : sa fiche ne garde que la clé');
   assert.equal(state.providers.find(p => p.id === 'openai').notes, 'note', 'l’état d’origine n’est pas modifié');
   assert.deepEqual(simplifySubscriptionFields(result.state), { changed: false, state: result.state }, 'migration idempotente');

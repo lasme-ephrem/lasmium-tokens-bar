@@ -692,12 +692,6 @@ html[data-theme="light"] .card { background: var(--surface); }
 .reset-date-value { color: var(--text-muted); }
 .reset-date.is-past, .past, .past-date { color: var(--danger); }
 .reset-date.is-compact { font-size: 9.5px; }
-.reserve-label { color: var(--accent-2); }
-/* Libellé et montant séparés (« Réserve supplémentaire : 1,05 $US »), jamais collés. */
-.reserve-label::after { content: '\00a0:'; }
-.ollama-reserve, .quick-ollama-reserve { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: 5px; }
-.ollama-reserve { color: var(--text-muted); font-size: 10.5px; }
-.ollama-reserve.stale { color: var(--text-soft); }
 .separator { color: var(--border-strong); }
 .price-next { color: var(--text-soft); font-size: 10px; }
 

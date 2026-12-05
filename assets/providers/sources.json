@@ -1,7 +1,9 @@
 {
   "antigravity": "https://antigravity.google/favicon.ico",
   "zai": "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
-  "ollama": "https://ollama.com/public/icon-64x64.png",
+  "opencode-go": "https://opencode.ai/favicon.svg",
+  "copilot": "https://raw.githubusercontent.com/lobehub/lobe-icons/master/packages/static-svg/icons/copilot.svg",
+  "mistral-vibe": "https://raw.githubusercontent.com/lobehub/lobe-icons/master/packages/static-svg/icons/mistral.svg",
   "grok": "https://grok.com/images/favicon.svg",
   "openrouter": "https://openrouter.ai/favicon/glyph.png",
   "deepseek": "https://www.deepseek.com/favicon.ico",

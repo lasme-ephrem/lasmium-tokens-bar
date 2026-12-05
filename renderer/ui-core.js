@@ -51,8 +51,6 @@ function escapeHtml(value) {
 const money = (value, currency = 'USD') =>
   new Intl.NumberFormat('fr-FR', { style: 'currency', currency, maximumFractionDigits: 2 }).format(value);
 
-const quotaDisplay = (value, providerId) => providerId === 'ollama' ? Math.round(value) : value;
-
 const shortDate = value => value
   ? new Date(value + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
   : 'À préciser';
@@ -118,7 +116,9 @@ const PROVIDER_LOGOS = {
   claude: 'claude.ico',
   antigravity: 'antigravity.ico',
   zai: 'zai.svg',
-  ollama: 'ollama.png',
+  'opencode-go': 'opencode.svg',
+  copilot: 'copilot.svg',
+  'mistral-vibe': 'mistral.svg',
   grok: 'grok.svg',
   openrouter: 'openrouter.png',
   deepseek: 'deepseek.ico',
@@ -129,9 +129,8 @@ const hasConnector = provider => Boolean(provider.connector);
 const isTracked = provider => Boolean(
   provider.active
   && provider.subscriptionStatus !== 'paused'
-  && (provider.subscriptionStatus !== 'expired' || provider.id === 'ollama')
+  && provider.subscriptionStatus !== 'expired'
 );
-const ollamaFree = provider => provider.id === 'ollama' && provider.subscriptionStatus === 'expired';
 const subscriptionStatus = provider =>
   provider.subscriptionStatus || (provider.active ? 'active' : 'paused');
 const providerById = id => state.providers.find(provider => provider.id === id);

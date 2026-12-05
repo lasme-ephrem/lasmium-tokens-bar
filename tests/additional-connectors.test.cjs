@@ -63,5 +63,5 @@ test('Additional connectors send only fixed read-only authenticated requests and
   }
   await assert.rejects(fetchUsage('runinfra', 'key', async () => ({ ok: false, status: 403 })), /clé d’espace de travail/);
   assert.equal(connectionInfo('toString'), null);
-  assert.equal(connectionInfo('ollama').mode, 'account');
+  assert.equal(connectionInfo('ollama'), null, 'Ollama n’est plus un connecteur (retiré en 0.6.22)');
 });

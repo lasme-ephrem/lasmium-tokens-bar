@@ -1,6 +1,8 @@
 # Lasmium TOKENS-HUB
 
-Application desktop Windows pour suivre les abonnements, quotas et crédits de **neuf fournisseurs d’IA**. Un tableau de bord et un widget dans la zone de notification regroupent les abonnements et les API avec leurs ressources restantes et leurs dates de réinitialisation.
+Application desktop Windows pour suivre les abonnements, quotas et crédits de **onze fournisseurs d’IA**. Un tableau de bord et un widget dans la zone de notification regroupent les abonnements et les API avec leurs ressources restantes et leurs dates de réinitialisation.
+
+**Version 0.6.22 — 5 décembre 2026 :** **abonnements** : Ollama est retiré (fiche, historique, session et profil effacés au démarrage après une sauvegarde) ; **OpenCode Go**, **GitHub Copilot** et **Mistral Vibe** rejoignent les abonnements (onze fournisseurs). Détails dans [CHANGELOG.md](CHANGELOG.md).
 
 **Version 0.6.21 — 24 novembre 2026 :** version **corrective** : les cartes API n'affichent plus le solde en dollars comme un pourcentage. Détails dans [CHANGELOG.md](CHANGELOG.md).
 
@@ -35,6 +37,13 @@ Application desktop Windows pour suivre les abonnements, quotas et crédits de *
 **Version 0.6.6 — 5 novembre 2026 :** version **Qualité** : correction d'un timer orphelin du navigateur de connexion Ollama, URL de mise à jour vers le dépôt renommé, CI fusionnée et workflow de release automatisé, ESLint, 352 tests, renderer découpé. Toutes les fonctionnalités 0.6.5 sont conservées ; détails dans [CHANGELOG.md](CHANGELOG.md).
 
 **Version 0.6.5 — 4 novembre 2026 :** **mise à jour automatique signée** du portable, vérifiée par manifeste Ed25519 et SHA-256, avec remplacement après fermeture et conservation stricte de `data/` ; **canary live** prêt à recevoir des clés de test locales. Toutes les fonctionnalités 0.5.0 sont conservées. Détails dans [CHANGELOG.md](CHANGELOG.md), [updates.md](docs/updates.md), la [matrice fournisseurs](docs/provider-matrix.md) et le [runbook](docs/runbook-connectors.md).
+
+## Maintenance 0.6.22
+
+- **Ollama retiré** : fiche, historique, santé et cooldowns purgés par `removeUnusedProviders` ; copie intégrale `state.before-ollama-removal.json` écrite avant le retrait ; partition Electron `persist:ollama-account` vidée et profil `account-browsers/ollama` supprimé à chaque démarrage ; module `lib/ollama-account.cjs` et IPC `ollama:*` supprimés (24 canaux `invoke`).
+- **Trois abonnements** : `opencode-go` (`opencode.ai/console/go`), `copilot` (`github.com/settings/copilot`) et `mistral-vibe` (`admin.mistral.ai/subscription`) lus par session navigateur, sans clé API ; fenêtres 5 heures / semaine / mois pour OpenCode Go, mois pour Copilot et Mistral Vibe ; dates de remise à zéro uniquement si ISO ou locales explicites.
+- **Migration** : `addSubscriptionProviders` ajoute les trois fiches aux inventaires existants (idempotent) ; `opencode-go` sort de `removedProviderIds` et revient comme abonnement.
+- **Qualité** : 343 tests unitaires, lint sans erreur, smoke Electron (inventaire 11, widget 11 lignes, retrait d'Ollama vérifié de bout en bout).
 
 ## Maintenance 0.6.21
 
@@ -219,7 +228,9 @@ Les pourcentages indiquent les **quotas restants**. Une valeur absente reste inc
 | xAI Grok | Compte dans Chrome ou Edge dédié | Quota hebdomadaire du dashboard ; ancien panneau Usage compatible |
 | Antigravity | Antigravity App ouvert et connecté à Google | Gemini et Claude/GPT : semaine + 5 h ; **Gemini 4 Argon : semaine** |
 | Z.ai | Compte Token Plan dans Chrome ou Edge dédié | Semaine et 5 h |
-| Ollama | Compte connecté | Crédits mensuels inclus et réserve de crédits supplémentaires |
+| OpenCode Go | Compte dans Chrome ou Edge dédié | Limites 5 h, semaine (lundi 00:00 UTC) et mois de la console Go |
+| GitHub Copilot | Compte GitHub dans Chrome ou Edge dédié | Requêtes premium (ou crédits IA) du mois ; remise à zéro le 1er à 00:00 UTC |
+| Mistral Vibe | Compte dans Chrome ou Edge dédié (admin Mistral) | Usage Vibe inclus du mois et usage estimé |
 | OpenRouter | Clé de gestion (Management key) | Crédits achetés, consommés et restants |
 | DeepSeek Platform | Clé API | Solde dans sa devise USD/CNY |
 | RightNow (ex-RunInfra) | Clé d’espace de travail non restreinte (une clé RunInfra reste valable) | Solde, réservations et dépenses de période |
@@ -228,7 +239,7 @@ Les connecteurs lisent les ressources ; ils ne lancent aucun modèle et n’ach�
 
 ### Comportement des connexions
 
-- **Sessions conservées** : pour Ollama, la session est enregistrée dès qu’elle est validée, **avant** la première lecture. Un 429 ou une panne transitoire conserve la connexion et le dernier relevé, affiche l’erreur et laisse le cycle de 5 minutes réessayer. Seule une authentification refusée (`OLLAMA_SIGNIN`) efface la session et redemande une connexion.
+- **Sessions conservées** : une session de compte web validée reste enregistrée tant que tu ne la déconnectes pas. Une lecture momentanément impossible ou un format de page inconnu conserve la connexion et le dernier relevé, affiche l’erreur et laisse le cycle de 5 minutes réessayer ; seule une déconnexion explicite efface la session.
 - **Cooldowns 429** : lorsqu’une clé API (OpenRouter, DeepSeek, RightNow) reçoit un 429, l’échéance est mémorisée dans l’état public (`state.apiCooldowns`, 100 entrées maximum) et respectée après redémarrage. L’erreur reste `API_RATE_LIMIT` avec l’heure de reprise.
 - **Proxy Windows** : les appels API et la lecture directe Claude passent par `session.defaultSession.fetch`, donc par la configuration réseau et proxy de Windows (comme les fenêtres de l’application).
 - **Lectures bornées** : GET uniquement, redirections refusées, délai de 20 s, une seule reprise sur erreur réseau ou 502/503/504, `Retry-After` respecté et plafonné. Aucune estimation n’est inventée quand un format change : le dernier relevé est conservé avec un message.
@@ -267,7 +278,6 @@ La fiche d’un abonnement ne demande que quatre informations : **forfait**, **p
 - **Abonnements / mois** : mensuels + annuels ÷ 12, par devise.
 - **Paiements uniques en cours** : affichés à part, jamais répartis sur les mois ; tous ceux qui ne sont pas terminés s’additionnent, quelle que soit leur durée, et chacun sort du total à sa date de fin.
 - **Échéance dépassée** d’un mensuel ou d’un annuel : l’abonnement reste compté et passe « à vérifier » jusqu’à ce que la prochaine date soit indiquée. « Je n’ai plus cet abonnement » le retire des coûts et du suivi ; « Réactiver » demande une échéance future.
-- **Ollama** : le forfait lu sur son site décide. Free : suivi actif compté 0 USD. Forfait payant (Pro, Max, Team) : compté avec le prix saisi. La réserve de crédits d’usage est affichée sans être comptée.
 
 Pour une **API**, la fiche ne garde que la clé (onglet Connexion) et le **suivi des dépenses** (onglet Dépenses) : indique le montant de ta dernière recharge, puis chaque hausse du solde est comptée comme une recharge payée (« C’était un crédit offert » la retire). La vue d’ensemble affiche les **dépenses API du mois**. Le montant détecté est la hausse du solde entre deux lectures : une consommation entre-temps le sous-estime légèrement.
 
@@ -280,7 +290,7 @@ Pour une **API**, la fiche ne garde que la clé (onglet Connexion) et le **suivi
 - **Focus** : restauré après chaque rendu (navigation, filtres, fiches, synchronisation) ; sélection de texte préservée.
 - **ARIA** : navigation nommée, `aria-current`, onglets de fiche `role="tab"`, jauges `role="meter"` avec valeur textuelle, zone `aria-live` pour les annonces, `role="alert"` sur les erreurs de formulaire.
 - **Mouvement** : `prefers-reduced-motion` neutralise les transitions ; `forced-colors` renforce les bordures.
-- **Widget** : fenêtre **360 × 660 px**, une ligne verticale par fournisseur avec toutes ses fenêtres (Claude, Antigravity), **Ollama** (limite Free + crédits achetés) et **tous les soldes API** ; icônes 18 px, chip de niveau et valeurs colorées ; les dix fournisseurs tiennent sans défilement (barre fine de 5 px seulement si la fenêtre est réduite ou la police agrandie). Une information unique reste sur la ligne d'en-tête.
+- **Widget** : fenêtre **360 × 660 px**, une ligne verticale par fournisseur avec toutes ses fenêtres (Claude, Antigravity) et **tous les soldes API** ; icônes 18 px, chip de niveau et valeurs colorées ; les onze fournisseurs tiennent sans défilement (barre fine de 5 px seulement si la fenêtre est réduite ou la police agrandie). Une information unique reste sur la ligne d'en-tête.
 - **Version** : affichée dynamiquement depuis l’IPC `app:info` (`app.getVersion()`), jamais codée en dur.
 
 ## Données et confidentialité
@@ -296,8 +306,8 @@ Pour une **API**, la fiche ne garde que la clé (onglet Connexion) et le **suivi
 - **Clés API** : chiffrées avec Electron `safeStorage` et Windows DPAPI, liées à l’utilisateur Windows. Aucune clé n’est renvoyée au renderer ni incluse dans l’export.
 - **Dossier de données** : à chaque démarrage, son héritage ACL est retiré et seuls l’utilisateur courant et `SYSTEM` y ont accès (`icacls`). Un échec produit un avertissement, jamais un blocage.
 - **Sessions web** : chaque fournisseur utilise un profil ou une partition isolés. Les navigateurs de connexion sont pilotés par un **pipe local** (`--remote-debugging-pipe`) ; aucun port TCP de débogage n’est ouvert par les lecteurs de comptes. Un port local n’existe qu’en **mode diagnostic explicite** (`--remote-debugging-port`), utilisé par `npm run verify:connections` et `npm run update:portable`.
-- **Purge au démarrage** : fichiers `.tmp` interrompus, port de diagnostic obsolète (sauf en mode diagnostic), sauvegardes de migration au-delà des deux plus récentes, profils de navigateur temporaires orphelins.
-- **Historique** : plafonné à **20 000 relevés** (≈ 7 jours à neuf fournisseurs avec l’actualisation de 5 minutes) ; les plus anciens sont purgés.
+- **Purge au démarrage** : fichiers `.tmp` interrompus, port de diagnostic obsolète (sauf en mode diagnostic), sauvegardes de migration au-delà des trois plus récentes, profils de navigateur temporaires orphelins.
+- **Historique** : plafonné à **20 000 relevés** (≈ 7 jours à onze fournisseurs avec l’actualisation de 5 minutes) ; les plus anciens sont purgés.
 - **Export** : document JSON autonome `{ app, version, exportedAt, inventory, settings, manualResets, history }`, **sans** session, sans identité et sans empreinte de clé. La restauration depuis l’export n’est pas proposée.
 - **Effacer mes données** (Réglages, double confirmation) : supprime `state.json`, `credentials.json`, les profils de navigateur, les sauvegardes et les caches, puis réinitialise l’inventaire. Refusé pendant une synchronisation.
 - **Télémétrie** : aucune. Lasmium TOKENS-HUB n’envoie aucune donnée d’usage à un serveur Lasmium TOKENS-HUB.
@@ -371,8 +381,8 @@ L’exécutable et l’installeur **ne sont pas signés** (aucun certificat Auth
 
 ## Limites connues
 
-- **Lectures réelles** : le service local Antigravity, le portail Ollama et le solde OpenRouter sont vérifiés sur une machine réelle (voir [docs/validation-0.3.4.md](docs/validation-0.3.4.md)). Les lectures authentifiées des fournisseurs (clés API, sessions web) restent à rejouer après chaque changement de service.
-- Les lecteurs web (Grok, Z.ai, Ollama, bases Antigravity) dépendent des pages et services officiels, qui peuvent changer sans préavis. Un format inconnu produit une erreur, jamais une estimation.
+- **Lectures réelles** : le service local Antigravity et le solde OpenRouter sont vérifiés sur une machine réelle (voir [docs/validation-0.3.4.md](docs/validation-0.3.4.md)). Les lectures authentifiées des fournisseurs (clés API, sessions web) restent à rejouer après chaque changement de service.
+- Les lecteurs web (Grok, Z.ai, OpenCode Go, GitHub Copilot, Mistral Vibe, bases Antigravity) dépendent des pages et services officiels, qui peuvent changer sans préavis. Un format inconnu produit une erreur, jamais une estimation.
 - Claude exige Claude Code installé et connecté à un abonnement Claude ; Anthropic peut limiter temporairement la lecture ou le renouvellement (dernières valeurs affichées).
 - L’export JSON n’est pas restaurable depuis l’interface ; la connexion des comptes et des clés doit être refaite.
 - L’application liste les abonnements et les API ; elle ne classe plus les modèles et n’embarque plus de catalogue de prix.
@@ -381,13 +391,13 @@ L’exécutable et l’installeur **ne sont pas signés** (aucun certificat Auth
 
 ## Structure et documentation
 
-- `main.cjs` et `preload.cjs` : processus principal (cycle de vie, fenêtres, IPC, état) et pont IPC limité (27 canaux `invoke`, plus l’abonnement `state:changed`).
+- `main.cjs` et `preload.cjs` : processus principal (cycle de vie, fenêtres, IPC, état) et pont IPC limité (24 canaux `invoke`, plus l’abonnement `state:changed`).
 - `lib/` : stockage (`data-store.cjs`), sécurité des fenêtres et des données (`window-security.cjs`), export nettoyé (`privacy-export.cjs`), diagnostic (`diagnostics.cjs`), connecteurs et quotas.
 - `renderer/` : shell, vues, helpers UI, thèmes et réglages ; contrat dans [renderer/CONTRAT-UI.md](renderer/CONTRAT-UI.md).
 - `scripts/` et `tests/` : fabrication, diagnostic, maintenance et validation.
 - [Architecture, IPC et modèles de données](docs/architecture.md)
 - [Maintenance et procédures de validation](docs/maintenance.md)
-- [Validation de la version 0.6.21](docs/validation-0.6.21.md) · [validation 0.6.20](docs/validation-0.6.20.md) · [validation 0.6.19](docs/validation-0.6.19.md) · [validation 0.6.18](docs/validation-0.6.18.md) · [validation 0.6.17](docs/validation-0.6.17.md) · [validation 0.6.16](docs/validation-0.6.16.md) · [validation 0.6.15](docs/validation-0.6.15.md) · [validation 0.6.14](docs/validation-0.6.14.md) · [validation 0.6.13](docs/validation-0.6.13.md) · [validation 0.6.12](docs/validation-0.6.12.md) · [validation 0.6.11](docs/validation-0.6.11.md) · [validation 0.6.10](docs/validation-0.6.10.md) · [validation 0.6.9](docs/validation-0.6.9.md) · [validation 0.6.8](docs/validation-0.6.8.md) · [validation 0.6.7](docs/validation-0.6.7.md) · [validation 0.6.6](docs/validation-0.6.6.md) · [validation 0.6.5](docs/validation-0.6.5.md) · [validation 0.6.0](docs/validation-0.6.0.md) · [validation 0.5.0](docs/validation-0.5.0.md) · [validation 0.4.0](docs/validation-0.4.0.md) (archive) · [validation 0.3.6](docs/validation-0.3.6.md) (archive) · [validation 0.3.5](docs/validation-0.3.5.md) (archive) · [validation 0.3.4](docs/validation-0.3.4.md) (archive) · [validation 0.3.3](docs/validation-0.3.3.md) (archive) · [validation 0.3.2](docs/validation-0.3.2.md) (archive) · [validation 0.3.1](docs/validation-0.3.1.md) (archive) · [validation 0.3.0](docs/validation-0.3.0.md) (archive) · [validation 0.2.0](docs/validation-0.2.0.md) (archive)
+- [Validation de la version 0.6.22](docs/validation-0.6.22.md) · [validation 0.6.21](docs/validation-0.6.21.md) · [validation 0.6.20](docs/validation-0.6.20.md) · [validation 0.6.19](docs/validation-0.6.19.md) · [validation 0.6.18](docs/validation-0.6.18.md) · [validation 0.6.17](docs/validation-0.6.17.md) · [validation 0.6.16](docs/validation-0.6.16.md) · [validation 0.6.15](docs/validation-0.6.15.md) · [validation 0.6.14](docs/validation-0.6.14.md) · [validation 0.6.13](docs/validation-0.6.13.md) · [validation 0.6.12](docs/validation-0.6.12.md) · [validation 0.6.11](docs/validation-0.6.11.md) · [validation 0.6.10](docs/validation-0.6.10.md) · [validation 0.6.9](docs/validation-0.6.9.md) · [validation 0.6.8](docs/validation-0.6.8.md) · [validation 0.6.7](docs/validation-0.6.7.md) · [validation 0.6.6](docs/validation-0.6.6.md) · [validation 0.6.5](docs/validation-0.6.5.md) · [validation 0.6.0](docs/validation-0.6.0.md) · [validation 0.5.0](docs/validation-0.5.0.md) · [validation 0.4.0](docs/validation-0.4.0.md) (archive) · [validation 0.3.6](docs/validation-0.3.6.md) (archive) · [validation 0.3.5](docs/validation-0.3.5.md) (archive) · [validation 0.3.4](docs/validation-0.3.4.md) (archive) · [validation 0.3.3](docs/validation-0.3.3.md) (archive) · [validation 0.3.2](docs/validation-0.3.2.md) (archive) · [validation 0.3.1](docs/validation-0.3.1.md) (archive) · [validation 0.3.0](docs/validation-0.3.0.md) (archive) · [validation 0.2.0](docs/validation-0.2.0.md) (archive)
 - [Historique des versions](CHANGELOG.md)
 - [Provenance des logos](assets/providers/sources.json)
 

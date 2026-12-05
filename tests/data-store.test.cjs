@@ -39,7 +39,9 @@ function legacyState() {
   state.providers[0].notes = 'Tarif, offre et échéance non renseignés.';
   // OrcaRouter (retiré en 0.6.17) tel qu'enregistré par la 0.6.16.
   state.providers.push({ id: 'orcarouter', name: 'OrcaRouter', type: 'api', active: true, accountSession: { userId: 7, workspaceId: 8 }, snapshot: { source: 'api', connectorVersion: 'orca-wallet-v1', balances: [{ currency: 'USD', remaining: 20 }] } });
-  state.connectorHealth = { orcarouter: { state: 'ok' } };
+  // Ollama (retiré en 0.6.22) tel qu'enregistré par la 0.6.21.
+  state.providers.push({ id: 'ollama', name: 'Ollama', type: 'subscription', active: true, subscriptionStatus: 'expired', accountSession: { kind: 'ollama-credits' }, snapshot: { source: 'api', connectorVersion: 'ollama-monthly-credits-v1', planTier: 'free', quotaRemaining: 100 } });
+  state.connectorHealth = { orcarouter: { state: 'ok' }, ollama: { state: 'ok' } };
   state.importedFrom = 'legacy.xlsx';
   state.settings.theme = 'light';
   delete state.apiCooldowns;
@@ -58,12 +60,13 @@ test('a first launch creates, persists and reloads the seeded inventory', async 
     assert.equal(loaded.created, true);
     assert.equal(loaded.legacyGeminiProfile, false);
     assert.equal(loaded.legacyOrcaRouter, false);
-    assert.equal(loaded.state.providers.length, 9);
+    assert.equal(loaded.legacyOllama, false);
+    assert.equal(loaded.state.providers.length, 11);
     assert.equal(loaded.state.settings.theme, 'system');
     assert.deepEqual(loaded.state.apiCooldowns, {});
 
     const persisted = await readState(dir);
-    assert.equal(persisted.providers.length, 9);
+    assert.equal(persisted.providers.length, 11);
     assert.equal(persisted.version, 1);
 
     const again = await createDataStore({ dataDir: dir }).load();
@@ -102,11 +105,13 @@ test('migrations run once, keep explicit light theme and write minimal backups w
 
     assert.equal(loaded.legacyGeminiProfile, true);
     assert.equal(loaded.legacyOrcaRouter, true, 'main.cjs efface alors la session et le profil OrcaRouter');
+    assert.equal(loaded.legacyOllama, true, 'main.cjs efface alors la session et le profil Ollama');
     assert.equal(loaded.state.providers.some(provider => provider.id === 'orcarouter'), false);
+    assert.equal(loaded.state.providers.some(provider => provider.id === 'ollama'), false);
     assert.deepEqual(Object.keys(loaded.state.connectorHealth), []);
     assert.equal(loaded.state.providers.some(provider => provider.id === 'gemini'), false);
     assert.equal(loaded.state.providers.some(provider => provider.id === 'claude'), true);
-    assert.equal(loaded.state.providers.length, 9);
+    assert.equal(loaded.state.providers.length, 11);
     assert.equal(Object.hasOwn(loaded.state, 'importedFrom'), false);
     assert.equal(loaded.state.providers.some(provider => Object.hasOwn(provider, 'importedCost')), false);
     // Choix explicite conservé, cooldowns initialisés sans perte.
@@ -114,8 +119,11 @@ test('migrations run once, keep explicit light theme and write minimal backups w
     assert.deepEqual(loaded.state.apiCooldowns, {});
     assert.deepEqual(loaded.state.history.map(entry => entry.id), ['zai-kept']);
 
-    const backupNames = ['state.before-subscription-removal.json'];
-    assert.equal((await store.readJSON('state.before-subscription-removal.json')).providers.some(provider => provider.id === 'orcarouter'), true, 'copie intégrale avant retrait');
+    // L’état historique contient Ollama : la copie porte son nom dédié.
+    const backupNames = ['state.before-ollama-removal.json'];
+    assert.equal((await store.readJSON('state.before-ollama-removal.json')).providers.some(provider => provider.id === 'orcarouter'), true, 'copie intégrale avant retrait');
+    assert.equal((await store.readJSON('state.before-ollama-removal.json')).providers.some(provider => provider.id === 'ollama'), true, 'Ollama figure dans la copie');
+    assert.equal(await store.readJSON('state.before-subscription-removal.json'), null, 'une seule copie, au nom le plus précis');
     for (const name of backupNames) assert.equal(await store.readJSON(name) !== null, true, name);
     const backupsBefore = new Map();
     for (const name of backupNames) backupsBefore.set(name, { contents: await fs.readFile(path.join(dir, name), 'utf8'), time: (await fs.stat(path.join(dir, name))).mtimeMs });

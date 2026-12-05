@@ -1,10 +1,10 @@
 /* Lasmium TOKENS-HUB — cartes fournisseur (renderer).
  * Badges d'état, santé des connexions, groupes de quotas et niveaux de ressource,
- * notices de ressources, réserve Ollama, favoris, cartes expirées et liste filtrée.
+ * notices de ressources, favoris, cartes expirées et liste filtrée.
  * Pur affichage : lit l'état global fourni par app.js, ne modifie rien, aucun accès réseau.
  * Dépend de ui-core.js (escapeHtml, icon, money, age, relativeAge, shortDate, days,
- * resetLabel, logo, levelPill, meterMarkup, freshnessMarkup, resourceClass, quotaDisplay,
- * FRESHNESS_MS, hasConnector, isTracked, ollamaFree), de reset-ui.js (resetMarkup),
+ * resetLabel, logo, levelPill, meterMarkup, freshnessMarkup, resourceClass,
+ * FRESHNESS_MS, hasConnector, isTracked), de reset-ui.js (resetMarkup),
  * des globaux QuotaResets et ResourceLevels (lib/) et des globals d'app.js
  * (state, filter, query) au moment du rendu.
  * statusBadge reste un global contractuel appelé directement par les smokes.
@@ -16,7 +16,7 @@
  * Badges d'état des fournisseurs
  * ------------------------------------------------------------------ */
 function statusBadge(provider) {
-  if (provider.subscriptionStatus === 'expired' && !ollamaFree(provider)) {
+  if (provider.subscriptionStatus === 'expired') {
     return '<span class="badge">Abonnement terminé</span>';
   }
   if (!isTracked(provider)) return '<span class="badge badge-warn">En pause</span>';
@@ -32,7 +32,6 @@ function statusBadge(provider) {
     }
     return '<span class="badge badge-error">Connexion à vérifier</span>';
   }
-  if (ollamaFree(provider) && provider.connected) return '<span class="badge badge-warn">Free · 0 $</span>';
   if (provider.snapshot) {
     if (provider.snapshot.source === 'api' && !provider.connected) {
       return '<span class="badge">Déconnecté · dernier relevé</span>';
@@ -55,7 +54,6 @@ function strategyLabel(strategy) {
     'claude-desktop': 'Claude Desktop',
     'openai-codex': 'Codex',
     'antigravity-local': 'Application locale',
-    'ollama-browser': 'Navigateur',
     'browser-session': 'Navigateur',
     'account-session': 'Compte',
     'api-key': 'Clé API',
@@ -147,7 +145,7 @@ function packStatusMarkup() {
  * Quotas : regroupements et libellés (sémantique conservée)
  * ------------------------------------------------------------------ */
 function quotaGroups(provider) {
-  if (provider.type !== 'subscription' || provider.id === 'ollama') return [];
+  if (provider.type !== 'subscription') return [];
   const slots = QuotaResets.slots(provider);
   const groups = [];
   for (const slot of slots) {
@@ -216,7 +214,7 @@ function allQuotaPeriodsExhausted(provider) {
 
 function providerResourceLevel(provider) {
   const currentLevel = ResourceLevels.providerLevel(provider);
-  if (provider.type !== 'subscription' || provider.id === 'ollama' || currentLevel === 'unknown') {
+  if (provider.type !== 'subscription' || currentLevel === 'unknown') {
     return currentLevel;
   }
   if ((provider.snapshot?.balances || [])
@@ -272,47 +270,16 @@ function resourceUnverified(provider) {
     || Date.now() - Date.parse(provider.snapshot?.updatedAt) > FRESHNESS_MS);
 }
 
-function ollamaUsageCredits(provider) {
-  const reserve = provider.id === 'ollama'
-    && provider.snapshot?.connectorVersion === 'ollama-monthly-credits-v1'
-    ? provider.snapshot.usageCredits : null;
-  return reserve?.currency === 'USD'
-    && typeof reserve.remaining === 'number'
-    && Number.isFinite(reserve.remaining)
-    && reserve.remaining >= 0 ? reserve : null;
-}
-
-function ollamaReserveMarkup(provider, compact = false) {
-  if (provider.id !== 'ollama' || provider.snapshot?.connectorVersion !== 'ollama-monthly-credits-v1') {
-    return '';
-  }
-  const reserve = ollamaUsageCredits(provider);
-  const label = reserve?.stale
-    ? `Dernière valeur connue · ${age(reserve.observedAt)}`
-    : reserve ? 'Réserve supplémentaire' : 'Réserve indisponible';
-  const className = compact ? 'quick-ollama-reserve' : 'ollama-reserve';
-  const title = reserve?.stale
-    ? ` title="Dernier montant lu le ${escapeHtml(new Date(reserve.observedAt).toLocaleString('fr-FR'))}"`
-    : '';
-  return `<span class="${className}${reserve?.stale ? ' stale' : ''}">`
-    + `<span class="reserve-label">${escapeHtml(label)}</span>`
-    + `<strong class="resource-value resource-${resourceClass(reserve?.remaining, 'USD').replace('resource-', '')}"${title}>`
-    + `${reserve ? money(reserve.remaining, 'USD') : '—'}</strong></span>`;
-}
-
 function resourceNotice(provider, compact = false) {
   const levelName = providerResourceLevel(provider);
   if (levelName === 'unknown') return '';
   const emptyBalance = (provider.snapshot?.balances || [])
     .some(balance => ResourceLevels.level(balance.remaining, balance.currency) === 'empty');
-  const quotaPeriods = provider.type === 'subscription' && provider.id !== 'ollama'
-    ? quotaStatusPeriods(provider) : [];
+  const quotaPeriods = provider.type === 'subscription' ? quotaStatusPeriods(provider) : [];
   const hasQuota = quotaPeriods.some(({ quota }) =>
     typeof quota?.remaining === 'number' && Number.isFinite(quota.remaining));
   let text;
-  if (provider.id === 'ollama' && emptyBalance) {
-    text = `Crédits inclus épuisés${ollamaUsageCredits(provider)?.remaining > 0 ? ' · réserve disponible' : ''}`;
-  } else if (emptyBalance) {
+  if (emptyBalance) {
     text = 'Solde épuisé';
   } else if (hasQuota) {
     if (!allQuotaPeriodsExhausted(provider)) return '';
@@ -382,7 +349,7 @@ function favoriteButton(provider) {
 }
 
 function card(provider) {
-  if (provider.subscriptionStatus === 'expired' && !ollamaFree(provider)) return expiredCard(provider);
+  if (provider.subscriptionStatus === 'expired') return expiredCard(provider);
   const snapshot = provider.snapshot;
   const groups = displayedQuotaGroups(provider);
   const levelName = providerResourceLevel(provider);
@@ -417,12 +384,8 @@ function card(provider) {
     rawValue = snapshot.quotaRemaining;
     percentLeft = rawValue;
     metric = `<span class="resource-value resource-${ResourceLevels.level(rawValue, '%')}">`
-      + `${quotaDisplay(rawValue, provider.id)}<small>%</small></span>`;
+      + `${rawValue}<small>%</small></span>`;
     note = age(snapshot.updatedAt);
-  } else if (ollamaFree(provider)) {
-    label = 'Limite Free';
-    metric = '<span class="unknown">—</span>';
-    note = 'Usage de base mensuel · une requête à la fois · limite non communiquée';
   } else if (provider.type === 'subscription') {
     label = 'Tarif renseigné';
     metric = typeof provider.amount === 'number'
@@ -439,8 +402,7 @@ function card(provider) {
   }
   const hasQuota = typeof rawValue === 'number';
   const metricPill = hasQuota ? levelPill(ResourceLevels.level(rawValue, unit), unit) : '';
-  const subline = ollamaFree(provider) ? 'Forfait expiré · Free'
-    : snapshot?.resetAt ? resetLabel(snapshot.resetAt)
+  const subline = snapshot?.resetAt ? resetLabel(snapshot.resetAt)
       : provider.type === 'subscription'
         ? (provider.renewalDate
           ? `${subscriptionOverdue(provider) ? 'Échéance à vérifier'
@@ -448,8 +410,6 @@ function card(provider) {
           : 'Échéance à préciser')
         : '';
   const meta = groups.length ? freshnessMarkup(snapshot?.updatedAt) : escapeHtml(subline);
-  const freeHint = ollamaFree(provider)
-    ? '<p class="card-hint">Forfait payant expiré · usage Free suivi</p>' : '';
   const fableHint = provider.id === 'claude' ? claudeFableHint(provider, groups) : '';
   const claudeHint = fableHint ? `<p class="card-hint">${fableHint}</p>` : '';
   const simpleQuota = groups.length ? '' : `<div class="metric-label">${label}</div>`
@@ -457,27 +417,23 @@ function card(provider) {
     + `<p class="metric-note">${escapeHtml(note)}</p>`
     + `<div class="quota${hasQuota ? ' resource-' + ResourceLevels.level(rawValue, unit) : ''}">`
     + `<div class="quota-label"><span>${footLabel || (hasQuota ? 'Quota restant'
-      : ollamaFree(provider) ? 'Limite Free à vérifier'
-        : provider.type === 'subscription' ? 'Usage non renseigné' : 'Solde du compte')}</span>`
+      : provider.type === 'subscription' ? 'Usage non renseigné' : 'Solde du compte')}</span>`
     + `<strong>${footValue || (percentLeft !== null
-      ? `${quotaDisplay(percentLeft, provider.id).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %` : '—')}</strong></div>`
+      ? `${percentLeft.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %` : '—')}</strong></div>`
     + `${meterMarkup(percentLeft ?? undefined, footLabel || 'Quota restant')}</div>`;
-  return `<article class="card resource-${levelName}${unverified ? ' is-stale' : ''}`
-    + `${ollamaFree(provider) && !hasQuota ? ' ollama-free-unknown' : ''}">`
+  return `<article class="card resource-${levelName}${unverified ? ' is-stale' : ''}">`
     + `<button type="button" class="card-open" data-open="${escapeHtml(provider.id)}"`
     + ` aria-label="Ouvrir la fiche de ${escapeHtml(provider.name)}"></button>`
     + `<div class="card-top">${logo(provider)}<div class="provider-title">`
     + `<h3>${escapeHtml(provider.name)}</h3>`
-    + `<p>${escapeHtml(ollamaFree(provider) ? 'Free · 0 $/mo'
-      : provider.plan && provider.plan !== provider.name ? provider.plan : '')
+    + `<p>${escapeHtml(provider.plan && provider.plan !== provider.name ? provider.plan : '')
       || (provider.type === 'subscription' ? 'Abonnement' : 'API à la consommation')}`
     + `${provider.active ? '' : ' · en pause'}</p></div>${favoriteButton(provider)}</div>`
-    + `<div class="card-content">${freeHint}`
+    + `<div class="card-content">`
     + `${groups.length
       ? `<p class="metric-label">Quotas restants</p>${quotaGroupsMarkup(groups, provider)}${claudeHint}`
       : simpleQuota}`
-    + `${provider.id === 'ollama' ? resetMarkup(provider, 'Mois') : ''}`
-    + `${ollamaReserveMarkup(provider)}${resourceNotice(provider)}`
+    + `${resourceNotice(provider)}`
     + `<div class="card-bottom"><span class="card-meta">${meta}</span>`
     + `<span class="card-badges">${levelPill(levelName, unit)}${statusBadge(provider)}</span></div>`
     + `${provider.error ? `<p class="card-error">${escapeHtml(provider.error)}</p>` : ''}`

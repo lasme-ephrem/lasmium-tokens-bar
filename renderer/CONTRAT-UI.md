@@ -22,7 +22,7 @@ signalé au Lead avant modification.
 | `renderer/ui-core.js` | échappement, formatage, icônes, thème, focus, toasts, niveaux | ligne 14 |
 | `renderer/reset-ui.js` | `resetMarkup` / `resetForm` (restructuré) | ligne 15 |
 | `renderer/views-shell.js` | coquille : `NAV_LABELS`, `brand`, `heading`, `syncButton`, `nav`, `shell`, `resourceLegend`, `stats`, `toolbar` | ligne 16 |
-| `renderer/views-cards.js` | cartes fournisseur : `statusBadge`, santé des connexions (`healthPanel`), groupes de quotas et niveaux (`providerResourceLevel`), notices, réserve Ollama, favoris, `card` / `expiredCard`, `filteredCards` | ligne 17 |
+| `renderer/views-cards.js` | cartes fournisseur : `statusBadge`, santé des connexions (`healthPanel`), groupes de quotas et niveaux (`providerResourceLevel`), notices, favoris, `card` / `expiredCard`, `filteredCards` | ligne 17 |
 | `renderer/views-pages.js` | pages `overview`, `subscriptions`, `connections`, `historyPage` (graphe), `settingsPage` (section mises à jour), champs de formulaire (`inputField`, `selectField`) et fiche (`dialogMarkup`, onglets, corps de connexion) | ligne 18 |
 | `renderer/views-quick.js` | widget compact : faits (`quickSubscriptionFacts`, `quickApiFacts`), `quickAccountRow`, `quickHeader` | ligne 19 |
 | `renderer/app.js` | état, événements, boucle de rendu, actions | ligne 20 |
@@ -168,11 +168,10 @@ tabulaires). Aucune information n'est masquée par un compteur « +N ».
       </span>
       <span class="sr-only">…</span>
     </button>
-    <button class="quick-row quick-row-stacked resource-healthy" data-provider="ollama" …>
-      <span class="quick-row-head">… Ollama …</span>
+    <button class="quick-row quick-row-stacked resource-healthy" data-provider="zai" …>
+      <span class="quick-row-head">… Z.ai …</span>
       <span class="quick-facts">
-        <span class="quick-fact">… Limite Free 100 % …</span>
-        <span class="quick-fact">… Crédits achetés 1,05 $US …</span>
+        <span class="quick-fact">… Horaire 50 % …</span>
       </span>
     </button>
     … (autres abonnements)
@@ -220,13 +219,13 @@ Vérifiés par audit statique sur toutes les vues :
 - Navigation : `[data-nav="overview|subscriptions|history|connections|settings"]`,
   `.sidebar`, `.workspace`, `#app`, `#detail-dialog`, `#toast`.
 - Actions : `[data-action="sync|export|disconnect|account-open|
-  account-verify|claude-enable-live|ollama-email|main|close-dialog|history-retry"]`
+  account-verify|claude-enable-live|main|close-dialog|history-retry"]`
   (`strategy-settings` supprimé).
 - Cartes : `.cards .card`, `.card.resource-{level}`, `.card-open[data-open]`,
   `.card-top`, `.card-content`, `.card-bottom`, `.card-error`, `.expired-card`,
   `.expired-row`, `.metric`, `.quota`, `.quota-period`, `.quota-period-label`,
   `.quota-period-value`, `.quota-period-status`, `.meter`, `.resource-value`,
-  `.resource-status`, `.badge`, `.ollama-reserve.stale`.
+  `.resource-status`, `.badge`.
 - Recherche/filtres : `#search`, `[data-filter="all|subscription|api|favorite"]`,
   `[data-favorite]`, `.stats`, `.data-table`, `.data-table tbody tr`.
 - Barre du haut (0.6.11) : `.titlebar` (zone de déplacement, `titleBarOverlay`
@@ -240,8 +239,7 @@ Vérifiés par audit statique sur toutes les vues :
   application installée).
 - Connexions : `.connection-card`, `[data-open]` avec `data-tab="connection"`,
   `.connection-success`, `.dialog-body`, `#api-key`, `#connection-form`,
-  `#account-connection-progress`,
-  `#ollama-connection-progress`.
+  `#account-connection-progress`.
 - Fiche (0.6.9) : abonnement `[data-dialog-tab="info|connection"]`, accès API
   `[data-dialog-tab="connection|spending"]` (`normalizeDialogTab` choisit le premier
   onglet valide). `#provider-form` (`#plan`, `#amount`, `#currency`,
@@ -289,10 +287,10 @@ Vérifiés par audit statique sur toutes les vues :
 | `.strategy-panel`, `.strategy-current`, `.strategy-next`, `.strategy-api`, `.strategy-details`, `[data-disclosure="subscriptions"]` | **supprimés** du tableau de bord | demande utilisateur : plus de suggestion de modèle | `smoke.cjs:103,149,162-192,565-566,641` à supprimer/réécrire |
 | `[data-action="strategy-settings"]`, `#strategy-form`, `#strategy-model-*`, `#strategy-inputTokens`, `[name="contributor"]`, `#strategy-form button[type=submit]` | **supprimés** des Réglages et des actions | plus de panneau d'ordre de consommation | `smoke.cjs:134-145,681-683` et `updateStrategy` à retirer du scénario |
 | `.quick-strategy`, `.quick-api`, `.quick-api-providers`, `[data-api-provider]` | **supprimés** du widget (liste API sans classement) | plus de recommandation/classement | `smoke.cjs:562-566` à supprimer |
-| `.quick-period`, `.quick-period-label`, `.quick-period-status`, `.quick-quota`, `.quick-values`, `.quick-freshness`, `.quick-group-label`, `.quick-ollama-reserve` | **supprimés** ; remplacés par `.quick-facts` / `.quick-fact` (une ligne par fenêtre, plus de compteur `+N`) | lisibilité complète : Claude, Antigravity, Ollama et soldes API | `smoke-resource-status.cjs` et `smoke.cjs` réécrits sur `.quick-fact` |
+| `.quick-period`, `.quick-period-label`, `.quick-period-status`, `.quick-quota`, `.quick-values`, `.quick-freshness`, `.quick-group-label` | **supprimés** ; remplacés par `.quick-facts` / `.quick-fact` (une ligne par fenêtre, plus de compteur `+N`) | lisibilité complète : Claude, Antigravity et soldes API | `smoke-resource-status.cjs` et `smoke.cjs` réécrits sur `.quick-fact` |
 | `.quick-columns` | `.quick-refresh-status` + `.quick-count` (une seule ligne) | en-tête plus court | non utilisé tel quel par le smoke |
 | Auto-dimensionnement via `fitQuick()`/`ResizeObserver` | **supprimé** : la fenêtre garde sa taille par défaut (360×660) | widget vertical complet et stable | `smoke.cjs` vérifie 360×660 et le défilement fin à 320 |
-| `.quick-value` + 2 segments max + `.quick-extra` | **supprimés** : ligne verticale `.quick-row-stacked` avec `.quick-row-head` + `.quick-facts`, une information par fenêtre, `Ollama` (Limite Free + crédits achetés) et tous les soldes API visibles | demande utilisateur : toutes les informations par abonnement | `quick-fact-label/value`, `quick-fact-inline` (information unique), plus de `.quick-extra` |
+| `.quick-value` + 2 segments max + `.quick-extra` | **supprimés** : ligne verticale `.quick-row-stacked` avec `.quick-row-head` + `.quick-facts`, une information par fenêtre, tous les soldes API visibles | demande utilisateur : toutes les informations par abonnement | `quick-fact-label/value`, `quick-fact-inline` (information unique), plus de `.quick-extra` |
 | `.shell` | `.app-shell` | grille de page | non utilisé par le smoke |
 | `.workspace` avec « L’atelier de Lasme » + avatar « L » | `.workspace` avec « Espace local » / « Données sur cet appareil » | marque neutre (§3.6) | **`scripts/smoke.cjs:24` doit changer** : `/Lasme/` → `/Espace local/` |
 | `nav button.active`, `.filters button.active`, `.dialog-tabs button.active` | `.is-active` (+ `aria-current`/`aria-selected`) | convention d'état unique | non utilisé par le smoke |
@@ -495,7 +493,7 @@ Fable n'apparaît que pour un forfait Pro (« non incluse avec Pro »).
 **Bloc stratégie à supprimer/réécrire** (fonctionnalité retirée) :
 - `:103` `.strategy-panel` / « Abonnements à vérifier » ;
 - `:134-145` clic `[data-action="strategy-settings"]`, assertions `#strategy-form`,
-  `#strategy-model-ollama`, `#strategy-inputTokens`, `updateStrategy`, état `strategy` ;
+  `#strategy-inputTokens`, `updateStrategy`, état `strategy` ;
 - `:149` `strategyVisualOriginal` ;
 - `:162-192` `.strategy-current`, `.strategy-next li`, `.strategy-api`,
   `.strategy-details`, `UsageStrategy.recommend`, `strategyResult`, captures

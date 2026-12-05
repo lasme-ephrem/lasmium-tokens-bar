@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createConnectorSync, assumeOllamaFree } = require('../lib/connector-sync.cjs');
+const { createConnectorSync } = require('../lib/connector-sync.cjs');
 const { breakerOpen, assertSnapshot, healthSuccess, healthFailure, strategyFor } = require('../lib/connector-contract.cjs');
 
 function makeProvider(id, extra = {}) {
@@ -49,8 +49,6 @@ function harness(overrides = {}, { providers, contract = false } = {}) {
     apiFetch: async () => {},
     cooldowns: { prune: () => {} },
     endpointFor: id => `https://pack.example/${id}`,
-    fetchOllamaCredits: async (fetchImpl, at, options) => { calls.push(['fetchOllamaCredits', options]); return { updatedAt: new Date().toISOString() }; },
-    ollamaSession: () => ({ fetch: async () => {} }),
     openAiAccount: { read: async identity => { calls.push(['openai', identity]); } },
     verifyAntigravity: async () => { calls.push(['antigravity']); },
     verifyClaude: async () => { calls.push(['claude']); },
@@ -83,12 +81,6 @@ test('le disjoncteur bloque l’automatique mais jamais l’action manuelle', as
   assert.equal(fetchCalls, 0);
   await environment.sync.syncOne('openrouter', { force: true });
   assert.equal(fetchCalls, 1);
-});
-
-test('assumeOllamaFree conserve le Free vérifié sans inventer un forfait payant', () => {
-  assert.equal(assumeOllamaFree({ subscriptionStatus: 'expired' }), true);
-  assert.equal(assumeOllamaFree({ snapshot: { planTier: 'free' } }), true);
-  assert.equal(assumeOllamaFree({ snapshot: { planTier: 'paid' } }), false);
 });
 
 test('syncOne refuse une déconnexion en cours, un service en pause ou expiré et un service non connecté', async () => {
@@ -126,7 +118,6 @@ test('syncOne attend une synchronisation déjà en cours sans relire le fourniss
 
 test('chaque branche compte délègue à son lecteur, puis persiste et notifie une seule fois', async () => {
   const providers = [
-    makeProvider('ollama', { accountSession: { kind: 'ollama-credits' } }),
     makeProvider('openai', { accountSession: { kind: 'openai-codex', identity: 'compte-1' } }),
     makeProvider('antigravity', { accountSession: { kind: 'antigravity-local' } }),
     makeProvider('claude', { accountSession: { kind: 'claude-desktop-local' } }),
@@ -135,30 +126,19 @@ test('chaque branche compte délègue à son lecteur, puis persiste et notifie u
   const h = harness({ isBrowserAccount: id => id === 'grok' }, { providers });
   for (const provider of providers) assert.equal(await h.sync.syncOne(provider.id), h.state);
   assert.deepEqual(h.calls.filter(Array.isArray), [
-    ['fetchOllamaCredits', { assumeFree: false }],
     ['openai', 'compte-1'],
     ['antigravity'],
     ['claude'],
     ['browser', 'grok', { background: true }],
   ]);
-  assert.equal(h.calls.filter(call => call === 'record').length, 1, 'Ollama enregistre ici ; les autres lecteurs enregistrent eux-mêmes');
-  assert.deepEqual(h.calls.filter(call => call === 'persist' || call === 'notify'), Array(5).fill(['persist', 'notify']).flat());
+  assert.equal(h.calls.filter(call => call === 'record').length, 0, 'chaque lecteur enregistre lui-même son relevé');
+  assert.deepEqual(h.calls.filter(call => call === 'persist' || call === 'notify'), Array(4).fill(['persist', 'notify']).flat());
   assert.ok(providers.every(provider => provider.lastAttempt !== null && provider.error === null));
   assert.equal(h.busy.size, 0);
-  // Ollama Free vérifié ou abonnement expiré : la lecture suivante assume le Free.
-  const ollama = providers[0];
-  ollama.snapshot = { planTier: 'free' };
-  await h.sync.syncOne('ollama');
-  ollama.snapshot = null;
-  ollama.subscriptionStatus = 'expired';
-  await h.sync.syncOne('ollama');
-  const ollamaReads = h.calls.filter(call => Array.isArray(call) && call[0] === 'fetchOllamaCredits').map(call => call[1]);
-  assert.deepEqual(ollamaReads, [{ assumeFree: false }, { assumeFree: true }, { assumeFree: true }]);
 });
 
 test('une erreur conserve le dernier relevé, marque la santé et n’efface que les sessions explicitement invalides', async () => {
   const cases = [
-    ['ollama', 'OLLAMA_SIGNIN', true], ['ollama', 'OLLAMA_TRANSIENT', false], ['ollama', 'OLLAMA_RATE_LIMIT', false],
     ['openai', 'AUTH_REQUIRED', false], ['antigravity', 'ANTIGRAVITY_NOT_RUNNING', false],
     ['claude', 'auth-rate-limit', false], ['grok', 'ACCOUNT_LOGIN_PENDING', false],
   ];
@@ -171,7 +151,7 @@ test('une erreur conserve le dernier relevé, marque la santé et n’efface que
     const fail = async () => { throw failure; };
     const health = [];
     const h = harness({
-      fetchOllamaCredits: fail, openAiAccount: { read: fail }, verifyAntigravity: fail, verifyClaude: fail,
+      openAiAccount: { read: fail }, verifyAntigravity: fail, verifyClaude: fail,
       subscriptionAccounts: { read: fail }, isBrowserAccount: candidate => candidate === 'grok',
       markHealthFailure: (provider, error) => { health.push([provider.id, error.code]); },
     }, { providers });
@@ -266,7 +246,6 @@ test('syncAll synchronise seulement les services suivis et connectés, transmet 
     makeProvider('deepseek', { subscriptionStatus: 'paused' }),
     makeProvider('runinfra', { connected: false }),
     makeProvider('grok', { accountSession: { kind: 'subscription-browser' } }),
-    makeProvider('ollama', { accountSession: { kind: 'ollama-credits' } }),
   ];
   const h = harness({
     isTracked: provider => provider.subscriptionStatus !== 'paused',
@@ -274,13 +253,13 @@ test('syncAll synchronise seulement les services suivis et connectés, transmet 
     isBrowserAccount: id => id === 'grok',
   }, { providers });
   h.state.connectorHealth.openrouter = { state: 'down', error: { code: 'NETWORK', retryAt: new Date(Date.now() + 60000).toISOString() } };
-  h.disconnecting.add('ollama');
+  h.disconnecting.add('grok');
   assert.equal(await h.sync.syncAll(), h.state);
-  assert.deepEqual(h.calls.filter(Array.isArray), [['browser', 'grok', { background: true }]], 'disjoncté, en pause, non connecté ou en déconnexion : ignorés');
+  assert.deepEqual(h.calls.filter(Array.isArray), [], 'disjoncté, en pause, non connecté ou en déconnexion : ignorés');
   h.calls.length = 0;
-  h.disconnecting.delete('ollama');
+  h.disconnecting.delete('grok');
   assert.equal(await h.sync.syncAll({ force: true }), h.state);
-  assert.deepEqual(h.calls.filter(Array.isArray).map(call => call[0]), ['fetch', 'browser', 'fetchOllamaCredits']);
+  assert.deepEqual(h.calls.filter(Array.isArray).map(call => call[0]), ['fetch', 'browser']);
   assert.equal(h.busy.size, 0);
   assert.equal(providers[1].lastAttempt, null);
   assert.equal(providers[2].lastAttempt, null);
@@ -293,5 +272,4 @@ test('endpointFor et isBrowserAccount ont des replis sûrs et la fabrique accept
   const bare = createConnectorSync();
   assert.equal(typeof bare.syncOne, 'function');
   assert.equal(typeof bare.syncAll, 'function');
-  assert.equal(bare.assumeOllamaFree, assumeOllamaFree);
 });

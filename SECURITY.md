@@ -52,12 +52,12 @@ un utilisateur légitime qui contrôle sa session et son dossier de données.
 - le contenu distant des pages de connexion n'a ni Node.js, ni isolation de
   contexte désactivée, ni accès au pont IPC : l'IPC filtre la frame émettrice et
   l'URL exacte de l'interface ;
-- les fenêtres de connexion limitent navigation, redirections et popups à une
-  allowlist d'origines HTTPS (`ollama.com`, `accounts.google.com`) ; les fenêtres de l'interface refusent navigation,
-  popups et permissions ;
-- la connexion Ollama dans Chrome ou Edge utilise un profil dédié, sans pipe de
-  débogage pendant la connexion ; après la fermeture, un lecteur sans fenêtre
-  (pipe local) ne lit que les cookies d'`ollama.com` ;
+- les fenêtres de l'interface refusent navigation, redirections, popups et
+  permissions ;
+- la connexion à un compte web se fait dans Chrome ou Edge, dans un profil
+  dédié par fournisseur, sans pipe de débogage pendant la connexion ; après la
+  fermeture, un lecteur sans fenêtre (pipe local) ne lit que les pages de
+  quota de l'origine exacte du fournisseur ;
 - les lecteurs de comptes utilisent un pipe CDP local (`--remote-debugging-pipe`)
   et n'ouvrent **aucun port TCP de débogage** ;
 - l'export de données est nettoyé : aucune session, identité pseudonyme,
@@ -150,8 +150,8 @@ un utilisateur légitime qui contrôle sa session et son dossier de données.
 
 ## 6. Hors périmètre
 
-- La sécurité des services tiers (fournisseurs d'IA, Google, Ollama,
-  Anthropic, OpenAI), de leurs API et de leurs certificats.
+- La sécurité des services tiers (fournisseurs d'IA, Google,
+  Anthropic, OpenAI, GitHub, Mistral), de leurs API et de leurs certificats.
 - La sécurité de Chrome, Edge, de leurs extensions et du profil personnel de
   l'utilisateur.
 - Claude Code, Codex et Antigravity, y compris leurs fichiers de
@@ -238,6 +238,10 @@ les tests destructifs contre des services tiers ne sont pas autorisés.
   connexion Ollama, URL du manifeste de mise à jour vers le dépôt renommé,
   workflow de release avec contrôle de l'archive par réextraction, ESLint et
   canary hors ligne dans la CI bloquante. Détail : [`CHANGELOG.md`](CHANGELOG.md).
+- 2026-12 (version 0.6.22) : retrait d'Ollama (partition Electron et profil
+  dédié supprimés au démarrage, IPC `ollama:*` retirés), trois abonnements à
+  compte ajoutés (OpenCode Go, GitHub Copilot, Mistral Vibe) lus par session
+  navigateur, sans clé API.
 - 2026-11 (versions 0.6.0 à 0.6.5) : mise à jour automatique signée du portable
   (manifeste Ed25519, HTTPS obligatoire, taille et SHA-256 vérifiés, extraction
   défensive, installation après fermeture avec rollback, `data/` préservé),

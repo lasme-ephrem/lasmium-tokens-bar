@@ -1,5 +1,60 @@
 # Historique des versions
 
+## 0.6.22 — 5 décembre 2026
+
+Version **abonnements** : Ollama est retiré, OpenCode Go, GitHub Copilot et
+Mistral Vibe rejoignent les abonnements. Toutes les fonctionnalités 0.6.21 sont
+conservées.
+
+### Ajouts
+
+- **OpenCode Go** : nouvel abonnement, lu sur la console Go
+  (`opencode.ai/console/go`) dans Chrome ou Edge. Fenêtres 5 heures (rolling),
+  semaine et mois, avec leurs pourcentages et dates de remise à zéro ISO.
+- **GitHub Copilot** : nouvel abonnement, lu sur les réglages Copilot du compte
+  GitHub (`github.com/settings/copilot`). Le pourcentage des requêtes premium
+  (ou des crédits IA) du mois est affiché ; la remise à zéro officielle est le
+  1er du mois à 00:00 UTC.
+- **Mistral Vibe** : nouvel abonnement, lu sur Admin → Billing → Subscription
+  (`admin.mistral.ai/subscription`). L'usage Vibe inclus du mois et l'usage
+  estimé sont affichés en pourcentage.
+- Les trois lecteurs n'acceptent qu'un pourcentage explicite accolé à un
+  libellé de fenêtre (ou au bloc « requêtes premium » / « Vibe ») : un montant
+  de facturation ou une statistique sans rapport ne produit jamais de quota.
+  Aucune clé API n'est demandée.
+
+### Retrait
+
+- **Ollama** n'est plus suivi : sa fiche, son historique, sa santé et ses
+  cooldowns sont purgés au démarrage, après une copie intégrale
+  (`state.before-ollama-removal.json`, jamais écrasée). La partition Electron
+  `persist:ollama-account` est vidée et le profil `account-browsers/ollama`
+  supprimé à chaque démarrage tant qu'ils existent.
+- Le module `lib/ollama-account.cjs`, les trois canaux IPC `ollama:*`, la
+  fenêtre de connexion Electron, les codes d'erreur et le champ de réserve
+  d'Ollama sont supprimés (24 canaux `invoke` au total).
+- `opencode-go` sort de la liste des services retirés et revient comme
+  abonnement ; `addSubscriptionProviders` ajoute les trois fiches aux
+  inventaires existants, sans doublon.
+
+### Données
+
+- La purge de démarrage conserve désormais les **trois** sauvegardes de
+  migration les plus récentes (au lieu de deux), pour ne pas évincer la copie
+  d'OrcaRouter en créant celle d'Ollama.
+- Les packs de connecteurs signés des API restent inchangés (endpoints et
+  métadonnées de parseur). Les lecteurs de comptes web restent dans
+  l'application.
+
+### Qualité
+
+- 343 tests unitaires, `npm run lint` sans erreur, smoke Electron complet
+  (inventaire 11, widget 11 lignes sans défilement, migration Ollama de bout en
+  bout : fiche et historique purgés, copie présente, aucune IPC `ollama:*`).
+- Tests dédiés par portail (OpenCode Go, GitHub Copilot, Mistral Vibe) avec
+  textes réalistes, cas « montant sans pourcentage » et « page d'un autre
+  fournisseur ».
+
 ## 0.6.21 — 24 novembre 2026
 
 Version **corrective** : la ligne du bas des cartes API. Toutes les

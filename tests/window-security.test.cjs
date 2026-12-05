@@ -157,7 +157,7 @@ test('data directory ACL grants the current user and SYSTEM, and never blocks st
   assert.equal(skipped.ok, false);
 });
 
-test('leftovers purge removes temp files, stale diagnostic port and old backups while keeping the most recent two', async () => {
+test('leftovers purge removes temp files, stale diagnostic port and old backups while keeping the most recent three', async () => {
   await withTestDir('window-security-', async dir => {
     const write = async (name, contents = '{}') => fs.writeFile(path.join(dir, name), contents);
     await write('state.json', '{"fixture":"state"}');
@@ -166,6 +166,7 @@ test('leftovers purge removes temp files, stale diagnostic port and old backups 
     await write('credentials.json.tmp', 'interrupted');
     await write('DevToolsActivePort', '9222\n/devtools/browser/abc');
     for (const [index, name] of ['state.before-oldest.json', 'state.before-old.json', 'state.before-recent.json', 'state.before-latest.json'].entries()) {
+      // Quatre sauvegardes : les trois plus récentes sont conservées, la plus ancienne purgée.
       await write(name);
       const stamp = new Date(Date.now() - (10 - index) * 1000);
       await fs.utimes(path.join(dir, name), stamp, stamp);
@@ -176,9 +177,9 @@ test('leftovers purge removes temp files, stale diagnostic port and old backups 
     const summary = await purgeLeftovers(dir);
 
     assert.deepEqual((await fs.readdir(dir)).sort(), [
-      'credentials.json', 'state.before-latest.json', 'state.before-recent.json', 'state.json',
+      'credentials.json', 'state.before-latest.json', 'state.before-old.json', 'state.before-recent.json', 'state.json',
     ]);
-    assert.equal(summary.keptBackups, 2);
+    assert.equal(summary.keptBackups, 3);
     assert.ok(summary.removed.includes('state.json.tmp'));
     assert.ok(summary.removed.includes('DevToolsActivePort'));
     assert.ok(summary.removed.includes('temporary-account-browsers'));

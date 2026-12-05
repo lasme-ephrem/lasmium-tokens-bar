@@ -8,7 +8,7 @@
 - **Instance unique** : `app.requestSingleInstanceLock()` ; un second lancement réaffiche la fenêtre principale.
 - **Démarrage** : création du dossier, restriction ACL (`lib/window-security.cjs`), chargement de l’état avec migrations (`lib/data-store.cjs`), chargement des packs signés (`lib/connector-packs.cjs`), sauvegarde de démarrage (`lib/state-backups.cjs`), initialisation du journal (`lib/logger.cjs`), purge des résidus, chargement des clés chiffrées, enregistrement de l’IPC, création des deux fenêtres, du tray, des observateurs et des timers.
 - **Erreur de démarrage** : dialogue d’erreur et arrêt ; les fichiers existants ne sont jamais réinitialisés silencieusement.
-- **Fenêtres** : la fenêtre principale se masque à la fermeture ; le widget est une fenêtre sans cadre, ancrée au tray, masquée au blur et dimensionnée sur son contenu. La fenêtre de connexion interne (connexion e-mail Ollama) est sandboxée, sans preload, avec partition persistante et liste fermée d’origines. La connexion principale Ollama s’ouvre dans Chrome ou Edge (profil dédié) : la fin de connexion est la sortie du processus **et** la libération du profil (`lockfile`), car Chrome rend la main aussitôt quand le profil est déjà ouvert ; un processus sorti en moins de 3 s sans jamais ouvrir le profil donne `BROWSER_FAILED`.
+- **Fenêtres** : la fenêtre principale se masque à la fermeture ; le widget est une fenêtre sans cadre, ancrée au tray, masquée au blur et dimensionnée sur son contenu. La connexion à un compte web s’ouvre dans Chrome ou Edge, sur un profil dédié par fournisseur ; la lecture se fait ensuite dans un processus sans fenêtre (pipe CDP local).
 - **Timers** : échéance Claude toutes les 2 s (vérifie `nextAttemptAt`), expiration des abonnements toutes les 60 s, actualisation et notifications toutes les 5 min, actualisation initiale si activée ; tous `unref()` et protégés contre les exceptions. Vérification de mise à jour 60 s après le démarrage puis toutes les 6 h, uniquement lorsque l’application est packagée ou que `LASMIUM_UPDATE_MANIFEST_URL` est défini. Observateurs de fichiers sur les identifiants Claude Code (2 s) et le relevé Claude Desktop (2 s).
 - **Reprise** : `powerMonitor` (`resume`, `unlock-screen`) réveille la lecture Claude et déclenche une synchronisation si elle est due.
 - **Arrêt ordonné** (`before-quit`) : arrêt des observateurs, fermeture des navigateurs et attente des travaux en cours, puis vidage de la file d’écriture (`store.settle()` et `credentials.settled()`), avant l’arrêt effectif.
@@ -18,15 +18,16 @@
 
 Tous les canaux passent par une garde unique : la frame émettrice doit être la **frame principale** de la fenêtre et son URL, paramètres retirés, doit être **exactement** le fichier `renderer/index.html` de l’installation (`main.cjs`). Aucun canal générique de fichiers, de commandes ou de réseau n’est exposé ; une clé API en clair ne circule du renderer vers le processus principal qu’au moment de `provider:connect`.
 
-**27 canaux `ipcMain.handle`**, miroir exact dans `preload.cjs` (27 méthodes `invoke` + l’abonnement `state:changed`) :
+**24 canaux `ipcMain.handle`**, miroir exact dans `preload.cjs` (24 méthodes `invoke` + l’abonnement `state:changed`) :
 
 | Domaine | Canaux |
 | --- | --- |
-| État et fenêtres | `state:get`, `history:get`, `window:main`, `window:quick-size`, `app:info` |
-| Inventaire | `provider:update`, `provider:manual`, `provider:resets`, `provider:connect`, `provider:disconnect` |
+| État et fenêtres | `state:get`, `history:get`, `window:main`, `window:quick-size`, `window:toggle-quick`, `app:info` |
+| Inventaire | `provider:update`, `provider:connect`, `provider:disconnect` |
+| Dépenses API | `api:spending-start`, `api:spending-stop`, `api:top-up` |
 | Synchronisation | `sync:all`, `sync:one` |
 | Réglages | `settings:update` |
-| Connexions de compte | `account:open`, `account:verify`, `ollama:open-account`, `ollama:open-email`, `ollama:verify-account`, `claude:enable-live` |
+| Connexions de compte | `account:open`, `account:verify`, `claude:enable-live` |
 | Données | `export`, `diagnostic`, `data:erase` |
 | Mises à jour | `update:check`, `update:state`, `update:install` |
 
@@ -38,20 +39,19 @@ Tous les canaux passent par une garde unique : la frame émettrice doit être la
 
 - **Format** : `state = { version: 1, providers, settings, history, apiCooldowns }`. Un format inconnu ou un JSON illisible fait échouer le démarrage ; l’application ne réinitialise jamais l’état à la place de l’utilisateur.
 - **Écriture atomique sérialisée** : fichier `.tmp` puis `rename`, mode `0o600`, file d’écriture unique ; `settle()` permet un arrêt propre. Les identifiants suivent le même chemin (`credentials.json`).
-- **Migrations idempotentes** exécutées dans l’ordre historique : nettoyage des métadonnées d’import, ajout d’Antigravity puis de Claude, retrait des services obsolètes (dont OrcaRouter en 0.6.17 : fiche, historique, santé et cooldowns) **et de l’ancien champ `strategy`** (ordre de consommation retiré), normalisation de présentation, normalisation du thème, initialisation non destructive des cooldowns, expiration des abonnements, plafonnement de l’historique. `load()` signale aussi `legacyOrcaRouter` : `main.cjs` vide alors la partition `persist:orcarouter-account` ; le profil `account-browsers/orcarouter` est supprimé à chaque démarrage tant qu’il existe.
-- **Sauvegardes** : `state.before-subscription-removal.json` (et l’ancienne `state.before-orca-balance-fix.json`, effacée avec les données), écrites avec le drapeau `wx` (jamais écrasées) ; la purge de démarrage ne conserve que les deux sauvegardes les plus récentes.
+- **Migrations idempotentes** exécutées dans l’ordre historique : nettoyage des métadonnées d’import, ajout d’Antigravity puis de Claude, ajout des trois abonnements 0.6.22 (OpenCode Go, GitHub Copilot, Mistral Vibe), retrait des services obsolètes (OrcaRouter en 0.6.17 et Ollama en 0.6.22 : fiche, historique, santé et cooldowns) **et de l’ancien champ `strategy`** (ordre de consommation retiré), normalisation de présentation, normalisation du thème, initialisation non destructive des cooldowns, expiration des abonnements, plafonnement de l’historique. `load()` signale aussi `legacyOrcaRouter` et `legacyOllama` : `main.cjs` vide alors les partitions `persist:orcarouter-account` et `persist:ollama-account` ; les profils `account-browsers/orcarouter` et `account-browsers/ollama` sont supprimés à chaque démarrage tant qu’ils existent.
+- **Sauvegardes** : `state.before-subscription-removal.json`, `state.before-ollama-removal.json` (nommée ainsi quand Ollama est retiré) et l’ancienne `state.before-orca-balance-fix.json` (effacée avec les données), écrites avec le drapeau `wx` (jamais écrasées) ; la purge de démarrage ne conserve que les trois sauvegardes les plus récentes.
 - **Historique** : plafonné à **20 000** relevés (`HISTORY_LIMIT`), les plus anciens purgés au chargement et à chaque écriture.
 - **Clés API** : chiffrées par `safeStorage`/DPAPI, base64 dans `credentials.json`, décryptées en mémoire uniquement pour un appel ; le store ne publie une valeur qu’après l’écriture disque réussie (`lib/credential-store.cjs`).
-- **Cooldowns 429** : `state.apiCooldowns` mappe `<fournisseur>:<sha256(clé)>` vers une échéance en millisecondes, plafonné à 100 entrées. `main.cjs` fournit à `fetchUsage` un store synchrone `{ get, set, prune }` adossé à cet objet ; la valeur est écrite immédiatement sur 429 et purgée avant chaque lecture. Le cooldown Ollama reste géré en mémoire par son module (aucune duplication d’état).
+- **Cooldowns 429** : `state.apiCooldowns` mappe `<fournisseur>:<sha256(clé)>` vers une échéance en millisecondes, plafonné à 100 entrées. `main.cjs` fournit à `fetchUsage` un store synchrone `{ get, set, prune }` adossé à cet objet ; la valeur est écrite immédiatement sur 429 et purgée avant chaque lecture.
 
 ## Sécurité des fenêtres et des sessions
 
 `lib/window-security.cjs` :
 
 - `secureWindow(win)` : navigation refusée, `window.open` refusé, permissions refusées (requête et vérification), garde `devtools-opened`.
-- `secureAccountWindow(win, allowedOrigins)` : navigation, redirections et popups limitées à une **allowlist d’origines HTTPS** (Ollama, connexion Google) ; les fenêtres créées héritent des mêmes règles et des webPreferences durcies.
 - `applyDataDirAcl(dataDir)` : sous Windows, `icacls /inheritance:r` puis droits complets pour l’utilisateur courant et `SYSTEM` ; délai borné et échec non bloquant (avertissement).
-- `purgeLeftovers(dataDir)` : fichiers `.tmp`, `DevToolsActivePort` obsolète (préservé en mode diagnostic), sauvegardes au-delà de deux, profils `temporary-account-browsers` (délégation à `sweepTemporaryProfiles` de `account-browser.cjs`, sinon suppression directe).
+- `purgeLeftovers(dataDir)` : fichiers `.tmp`, `DevToolsActivePort` obsolète (préservé en mode diagnostic), sauvegardes au-delà de trois, profils `temporary-account-browsers` (délégation à `sweepTemporaryProfiles` de `account-browser.cjs`, sinon suppression directe).
 
 **Sessions navigateur** : chaque fournisseur web utilise un profil Chrome/Edge dédié ou une partition Electron. Les lecteurs pilotent le navigateur par **`--remote-debugging-pipe`** (messages JSON terminés par NUL) : aucun port TCP de débogage n’est ouvert. Un port local n’existe qu’en **mode diagnostic explicite** (`--remote-debugging-port=0`), utilisé par `npm run verify:connections` et `npm run update:portable` ; pour cette raison, la purge de démarrage ne supprime pas `DevToolsActivePort` lorsque ce mode est actif.
 
@@ -59,7 +59,7 @@ Tous les canaux passent par une garde unique : la frame émettrice doit être la
 
 `lib/privacy-export.cjs` transforme l’état en document autonome `{ app, version, exportedAt, inventory, settings, manualResets, history }` : les clés `accountSession`, `claudeSync`, `apiCooldowns`, `identity`, `email`, `emailHash`, `userId`, `workspaceId` sont retirées récursivement, et l’ancien champ `strategy` n’est pas exporté ; les compléments de date sont regroupés à part, par fournisseur. L’export ne contient ni clé, ni cookie, ni jeton. Aucune restauration n’est proposée.
 
-`data:erase` (double confirmation côté interface) refuse de s’exécuter pendant une synchronisation ou une déconnexion, ferme les navigateurs et fenêtres de connexion, vide les partitions et le store de clés, supprime état, identifiants, profils, sauvegardes et caches Chromium, purge les résidus, puis réinitialise l’inventaire (`createSeed()`) et rediffuse l’état. Les cooldowns mémoire Ollama/Orca sont remis à zéro via les fonctions de leurs modules.
+`data:erase` (double confirmation côté interface) refuse de s’exécuter pendant une synchronisation ou une déconnexion, ferme les navigateurs, vide les partitions et le store de clés, supprime état, identifiants, profils, sauvegardes et caches Chromium, purge les résidus, puis réinitialise l’inventaire (`createSeed()`) et rediffuse l’état.
 
 ## Connecteurs
 
@@ -68,10 +68,9 @@ Tous les canaux passent par une garde unique : la frame émettrice doit être la
 | connectors.cjs | API de crédits OpenRouter, DeepSeek et RightNow (ex-RunInfra, identifiant `runinfra`) ; store de cooldowns injectable, reprises bornées |
 | openai-account.cjs | codex app-server : compte, limites, connexion officielle |
 | antigravity-account.cjs | Service local vérifié, méthode RetrieveUserQuotaSummary |
-| subscription-accounts.cjs | Lecture ciblée des quotas Grok et Z.ai |
+| subscription-accounts.cjs | Lecture ciblée des quotas Grok, Z.ai, OpenCode Go, GitHub Copilot et Mistral Vibe |
 | account-browser.cjs | Navigateur de connexion dédié (pipe CDP), lecture en arrière-plan, purge des profils temporaires |
 | subscription-controller.cjs | Coordination, annulation, priorité des vérifications interactives |
-| ollama-account.cjs | Crédits mensuels et réserve supplémentaires ; codes d’erreur d’authentification/transitoires |
 | provider-catalog.cjs | Métadonnées et instructions de connexion |
 | diagnostics.cjs | Contrôles de prérequis lecture seule (utilisés par `scripts/doctor.cjs`) |
 | claude-connection.cjs | Renouvellement OAuth de Claude Code sous verrous, écriture atomique |
@@ -90,14 +89,13 @@ Claude n’a qu’une connexion : l’abonnement Claude via Claude Code (`accoun
 
 Z.ai lit la consommation du plan. Grok lit le dashboard Usage du nouveau forfait partagé, ou le panneau Settings → Usage historique. Un pool X Subscription représente une seule réserve Grok/Bot/Cursor. Sur un compte SuperGrok présentant deux limites, `Semaine` et `Grok Bot · Semaine` restent indépendantes. Les compteurs animés sont associés à leur section et jamais pris dans les dépenses par modèle ou les crédits supplémentaires. Ces interfaces peuvent évoluer : un format inconnu produit une erreur, jamais une estimation silencieuse.
 
-
-**Ollama** enregistre sa session (`accountSession`) **avant** la première lecture : une erreur transitoire (`OLLAMA_RATE_LIMIT`/`OLLAMA_TRANSIENT`) conserve la connexion, le dernier relevé et `p.error`, et le cycle de 5 minutes réessaie ; une authentification refusée (`OLLAMA_SIGNIN`) efface la session pour demander une reconnexion. Ollama suit son usage inclus et ses crédits d’usage dans la même fiche et la même synchronisation ; un montant absent ou ambigu reste inconnu. `fetchOllamaCredits` lit d’abord `ollama.com/dashboard` (`parseOllamaDashboard` : `#dashboard-plan`, `#dashboard-included`, `#extra-usage-balance`), puis l’ancienne page `/settings` si ces repères sont absents ou si le tableau de bord répond 404. Une redirection (« Redirect was cancelled » d’Electron, `opaqueredirect`, 3xx) ou une page de connexion (anglais ou français) donne `OLLAMA_SIGNIN`.
+**OpenCode Go**, **GitHub Copilot** et **Mistral Vibe** sont lus de la même façon, sur leur portail de quota : seules les lignes associant un libellé de fenêtre (`rolling`, `weekly`, `monthly`, `5 heures`, `semaine`, `mois` selon le service) et un pourcentage explicite avec son sens (`used`, `remaining`) sont retenues. Copilot et Mistral rattachent le pourcentage du bloc « requêtes premium » (ou « crédits IA ») et « Vibe » à la fenêtre mensuelle. Un montant en dollars, une statistique de facturation ou une page d’un autre fournisseur ne produit jamais de quota.
 
 Antigravity interroge seulement `127.0.0.1` sur les ports du processus de l’installation reconnue. L’acceptation du certificat auto-signé est limitée à cette requête locale ; le jeton CSRF reste en mémoire. Il est lu sur la ligne de commande (`--csrf_token`) ou, depuis Antigravity 2.34, dans `~/.gemini/antigravity/daemon/hub_<port>.json` (`pid`, `httpsPort`, `httpPort`, `csrfToken`) : seul le fichier dont le `pid` est celui du service vérifié est lu, le port HTTPS est interrogé en premier ; l’application Antigravity 2.0 doit être ouverte (l’IDE seul n’est pas utilisé).
 
 Un relevé contient des soldes par devise, un quota principal et éventuellement plusieurs `quotaWindows`. Pour Antigravity, le quota principal enregistré est le minimum des limites reçues ; les cartes et le widget distinguent les trois réserves : Gemini (semaine et 5 h), Claude/GPT (semaine et 5 h) et Gemini 4 Argon (semaine). Le bucket Argon `gemini-argon-wtu-weekly` a été observé dans le service installé, sans lui inventer de fenêtre de cinq heures. Une session authentifiée et un quota lisible sont deux états distincts.
 
-`subscriptionStatus` (`active`, `paused`, `expired`) et `statusMessage` décrivent l’état d’un abonnement indépendamment de la connexion. Une échéance dépassée fait passer automatiquement un forfait actif à `expired` au démarrage, à la lecture de l’état ou pendant que l’application reste ouverte. Le prix, la date et l’historique sont conservés. La réactivation exige une confirmation explicite et une nouvelle échéance future. Les forfaits expirés sortent du budget. Ollama reste synchronisé sous Free à 0 $ pour afficher sa limite et son montant de crédits achetés ; son ancien quota payant est invalidé.
+`subscriptionStatus` (`active`, `paused`, `expired`) et `statusMessage` décrivent l’état d’un abonnement indépendamment de la connexion. Une échéance dépassée fait passer automatiquement un forfait actif à `expired` au démarrage, à la lecture de l’état ou pendant que l’application reste ouverte. Le prix, la date et l’historique sont conservés. La réactivation exige une confirmation explicite et une nouvelle échéance future. Les forfaits expirés sortent du budget et du suivi.
 
 ## Interface
 
@@ -111,7 +109,7 @@ Le contrat d’interface détaillé (globals, hooks DOM, structure du dialogue, 
 
 ## Réinitialisations
 
-`lib/quota-resets.js` décrit les limites affichées, valide les compléments de date et choisit la provenance. `renderer/reset-ui.js` formate les dates locales et l’onglet de saisie. Les compléments persistent dans `provider.manualResets` via `provider:resets`, même pour les comptes connectés ; ils ne modifient ni le snapshot du connecteur ni l’historique.
+`lib/quota-resets.js` décrit les limites affichées, valide les compléments de date et choisit la provenance. `renderer/reset-ui.js` formate les dates locales et les marqueurs d’échéance. La saisie manuelle a été retirée en 0.6.9 : les dates viennent des relevés fournisseurs, jamais d’une estimation locale.
 
 Une date fournisseur a priorité. Un complément sans heure conserve sa précision au jour. La projection sans heure ne sert qu’à détecter une date dépassée : la borne de fin du jour local n’est jamais présentée comme l’heure réelle de reset. Les pourcentages et la fraîcheur du relevé ne sont jamais changés par un complément.
 
@@ -125,7 +123,7 @@ La suggestion de modèle et l’ordre de consommation ont été **retirés du pr
 
 `lib/connector-packs.cjs` charge des packs JSON signés Ed25519 depuis `assets/connector-packs/` puis `<dataDir>/connector-packs/`. Le dernier dossier gagne à version égale ; un downgrade, une signature invalide, un endpoint HTTP ou un `minApp` futur sont refusés. Les endpoints API sont passés à `fetchUsage` ; les sélecteurs DOM ne sont pas encore surchargeables. La clé publique est versionnée dans `lib/connector-packs-public.pem` ; la clé privée reste dans `.local/`.
 
-`lib/connector-sync.cjs` porte les branches de synchronisation (Ollama, OpenAI, Antigravity, Claude, navigateur, API) et le disjoncteur. `lib/provider-flows.cjs` porte les fenêtres, timers et états des parcours Claude, Antigravity et Ollama ; `main.cjs` leur injecte les services Electron et expose leurs méthodes à l’IPC. Les décisions pures y sont exportées et testées. `lib/connector-replay.cjs` rejoue les réponses HTTP enregistrées dans `fixtures/connectors/` et les valide avec le contrat.
+`lib/connector-sync.cjs` porte les branches de synchronisation (OpenAI, Antigravity, Claude, navigateur, API) et le disjoncteur. `lib/provider-flows.cjs` porte les fenêtres, timers et états des parcours Claude et Antigravity ; `main.cjs` leur injecte les services Electron et expose leurs méthodes à l’IPC. Les décisions pures y sont exportées et testées. `lib/connector-replay.cjs` rejoue les réponses HTTP enregistrées dans `fixtures/connectors/` et les valide avec le contrat.
 
 `lib/state-backups.cjs` copie `state.json` dans `data/backups/` au plus toutes les 6 h avant écriture (5 dernières) et restaure avec validation et copie préalable. `lib/diagnostic-bundle.cjs` produit un JSON sans secret, sans solde et sans chemin absolu. `lib/logger.cjs` écrit un journal rotatif local. Voir le [runbook](runbook-connectors.md).
 

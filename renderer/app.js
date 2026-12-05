@@ -298,31 +298,6 @@ async function runAction(action, button) {
     }
     return;
   }
-  if (['ollama-open', 'ollama-verify', 'ollama-email'].includes(action)) {
-    const name = 'Ollama';
-    button.disabled = true;
-    const errorNode = document.getElementById('ollama-account-error');
-    if (errorNode) errorNode.textContent = '';
-    try {
-      if (action === 'ollama-email') {
-        await api.openOllamaEmail();
-        toast('Utilise « Continue with email » sur Ollama.');
-      } else if (action.endsWith('-open')) {
-        await api.openOllamaAccount();
-        toast(`Connecte-toi sur ${name}. Les usages seront récupérés automatiquement.`);
-      } else {
-        state = await api.verifyOllamaAccount();
-        render();
-        renderDialog();
-        toast(`${name} synchronisé.`);
-      }
-    } catch (error) {
-      if (errorNode) errorNode.textContent = error.message.replace(IPC_ERROR_PREFIX, '');
-    } finally {
-      button.disabled = false;
-    }
-    return;
-  }
   // Barre du haut : widget de la zone de notification et thème clair/sombre.
   if (action === 'toggle-widget') { await api.toggleQuick(); return; }
   if (action === 'open-settings') { page = 'settings'; dialogId = null; render(); return; }
@@ -539,8 +514,7 @@ document.addEventListener('submit', async event => {
         renewalDate: get('renewalDate') || null,
       };
       // Abonnement terminé : « Réactiver » confirme le renouvellement (échéance future exigée).
-      // Ollama en Free n'est pas « réactivé » à la main : son site fait foi.
-      const reactivate = provider.subscriptionStatus === 'expired' && provider.id !== 'ollama';
+      const reactivate = provider.subscriptionStatus === 'expired';
       if (reactivate) Object.assign(patch, { subscriptionStatus: 'active', confirmRenewal: true });
       state = await api.updateProvider(dialogId, patch);
       document.getElementById('detail-dialog').close();

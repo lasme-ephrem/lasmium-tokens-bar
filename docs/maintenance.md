@@ -167,11 +167,11 @@ sous `scripts/` (`release-notes.cjs`, `verify-release-archive.cjs`).
   format. Une lecture réelle complète la suite lorsque les services changent.
 
 Les régressions de connexion doivent être reproduites à partir du format observé :
-en octobre 2026, le solde Ollama suit directement « Usage credits · Free » avant
-les contrôles d'ajout de fonds, et le bouton de profil Grok possède un libellé
-accessible. Les dépenses par modèle, les montants proposés pour un achat et
-l'ouverture du menu de profil ne prouvent respectivement ni un solde restant ni
-une connexion.
+le bouton de profil Grok possède un libellé accessible, et un pourcentage de
+quota n'est retenu que s'il est accolé à un libellé de fenêtre explicite
+(`rolling`, `weekly`, `monthly`, `5 heures`, `semaine`, `mois` selon le service).
+Les dépenses par modèle, les montants de facturation et l'ouverture d'un menu de
+profil ne prouvent respectivement ni un solde restant ni une connexion.
 
 Le renouvellement Claude est couvert par `tests/claude-connection.test.cjs`
 (expiration, anticipation de cinq minutes, verrous partagés entre processus,

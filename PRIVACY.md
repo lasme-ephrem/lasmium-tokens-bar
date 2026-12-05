@@ -22,7 +22,7 @@ Il ne constitue pas une certification de conformité juridique (voir
 | Réglages | Actualisation automatique, notifications, seuil de solde bas, thème clair/sombre/système | Saisie de l'utilisateur |
 | Santé des connecteurs | Par fournisseur : dernier succès, dernier échec, compteur d'échecs, code et message d'erreur, prochaine tentative | Résultat des lectures fournisseurs |
 | Clés API | Clés OpenRouter, DeepSeek et RightNow (ex-RunInfra), **chiffrées** (voir §3) | Saisie de l'utilisateur |
-| Sessions de connexion aux comptes | Profils Chrome/Edge dédiés et partition Electron `persist:ollama-account` : cookies de session, stockage local des portails fournisseurs | Connexion de l'utilisateur sur les sites officiels |
+| Sessions de connexion aux comptes | Profils Chrome/Edge dédiés : cookies de session, stockage local des portails fournisseurs | Connexion de l'utilisateur sur les sites officiels |
 | Identifiants de compte pseudonymes | Pour OpenAI : empreinte SHA-256 de l'adresse e-mail du compte Codex (jamais l'adresse en clair). | Réponses des services officiels |
 | Cooldowns API | Empreintes SHA-256 de clés API et échéance de reprise après une réponse HTTP 429 (plafond 100 entrées) | Réponses des fournisseurs |
 | Jetons Claude Code | Jetons OAuth lus **en mémoire** depuis le fichier officiel de Claude Code, jamais copiés dans Lasmium TOKENS-HUB | Fichier local `~/.claude/.credentials.json` |
@@ -52,9 +52,9 @@ Ce dossier contient notamment :
 - `updates/` : archives de mise à jour téléchargées, dossier de préparation et
   journal `update.log` du script d'installation ;
 - `account-browsers/<fournisseur>/` : profils Chrome/Edge dédiés aux comptes web ;
-- `Partitions/` : session Electron persistante (Ollama) ;
+- `Partitions/` : ancienne session Electron d'Ollama (retiré en 0.6.22), vidée au démarrage ;
 - `temporary-account-browsers/` : profils temporaires de lecture, purgés au démarrage ;
-- `state.before-*.json` : sauvegardes de migration, limitées aux **deux plus récentes** par la purge de démarrage.
+- `state.before-*.json` : sauvegardes de migration, limitées aux **trois plus récentes** par la purge de démarrage.
 
 `state.json` et l'historique **ne sont pas chiffrés** : leur protection repose sur
 le contrôle d'accès du système de fichiers (voir §3) et sur la session Windows.
@@ -80,12 +80,11 @@ Il ne faut jamais partager ni synchroniser ce dossier.
   compte courant. Les lecteurs de comptes communiquent avec le navigateur par un
   **pipe local** (`--remote-debugging-pipe`) : aucun port TCP de débogage n'est
   ouvert pour lire une session.
-- **Suppression locale** : la déconnexion d'un fournisseur efface sa session
-  (profil ou partition) et sa clé API ; la session Ollama est
-  effacée via `clearStorageData`, avec son profil Chrome/Edge dédié
-  (`account-browsers/ollama`). Les anciennes données OrcaRouter (retiré en
-  0.6.17) sont effacées au premier démarrage de cette version, après une
-  sauvegarde de l'état.
+- **Suppression locale** : la déconnexion d'un fournisseur efface son profil
+  Chrome/Edge dédié et sa clé API. Les anciennes données OrcaRouter (retiré en
+  0.6.17) et Ollama (retiré en 0.6.22) sont effacées au démarrage : fiche,
+  historique, santé et cooldowns après une sauvegarde de l'état, puis partition
+  Electron `persist:ollama-account` et profil `account-browsers/ollama`.
 
 ## 3 ter. Lancement au démarrage
 
@@ -142,8 +141,8 @@ l'utilisateur, vers les services officiels qu'il a lui-même configurés :
 - `openrouter.ai`, `api.deepseek.com`, `api.rightnowai.co` (soldes par clé API ; RightNow, ex-RunInfra) ;
 - `platform.claude.com` et `api.anthropic.com` (renouvellement OAuth et quotas Claude) ;
 - `chatgpt.com` / Codex local pour OpenAI ;
-- `claude.ai`, `grok.com`, `z.ai` (pages d'utilisation dans Chrome/Edge) ;
-- `ollama.com` (session de compte) ;
+- `claude.ai`, `grok.com`, `z.ai`, `opencode.ai`, `admin.mistral.ai` (pages d'utilisation dans Chrome/Edge) ;
+- `github.com` (réglages Copilot du compte connecté) ;
 - services locaux en boucle locale : service Antigravity sur `127.0.0.1` (port
   du processus installé vérifié ; depuis Antigravity 2.34, son jeton local est lu
   dans `~/.gemini/antigravity/daemon/hub_<port>.json` du même processus, gardé

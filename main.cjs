@@ -16,22 +16,21 @@ const { MAX_API_COOLDOWNS } = require('./lib/migrations.cjs');
 const { createDataStore, HISTORY_LIMIT } = require('./lib/data-store.cjs');
 const { createBackupManager } = require('./lib/state-backups.cjs');
 const { createLogger } = require('./lib/logger.cjs');
-const { secureWindow, secureAccountWindow, applyDataDirAcl, purgeLeftovers } = require('./lib/window-security.cjs');
+const { secureWindow, applyDataDirAcl, purgeLeftovers } = require('./lib/window-security.cjs');
 const { sanitizeStateForExport } = require('./lib/privacy-export.cjs');
 const { buildDiagnosticBundle } = require('./lib/diagnostic-bundle.cjs');
 const antigravityTransport = require('./lib/antigravity-account.cjs');
-const { validatePatch, summary, daysUntil, isTracked, expireSubscriptions, applyOllamaPlan, asOllamaFreeSnapshot } = require('./lib/domain.cjs');
+const { validatePatch, summary, daysUntil, isTracked, expireSubscriptions } = require('./lib/domain.cjs');
 const apiSpending = require('./lib/api-spending.cjs');
 const { fetchUsage } = require('./lib/connectors.cjs');
 const { createCredentialStore } = require('./lib/credential-store.cjs');
 const { connectors, connectionInfo } = require('./lib/provider-catalog.cjs');
-const { OLLAMA_ORIGIN, SETTINGS_URL, fetchOllamaCredits, lastKnownUsageCredits, resetOllamaRateLimit } = require('./lib/ollama-account.cjs');
-const { openOllamaBrowser, deleteAccountProfile, deleteOllamaAccountProfile } = require('./lib/account-browser.cjs');
+const { deleteAccountProfile, deleteLegacyOllamaProfile } = require('./lib/account-browser.cjs');
 const accountBrowser = require('./lib/account-browser.cjs');
 const { createOpenAiAccount } = require('./lib/openai-account.cjs');
 const openAiTransport = require('./lib/openai-account.cjs');
 const { createSubscriptionController } = require('./lib/subscription-controller.cjs');
-const { createConnectorSync, assumeOllamaFree } = require('./lib/connector-sync.cjs');
+const { createConnectorSync } = require('./lib/connector-sync.cjs');
 const { assertSnapshot, healthSuccess, healthFailure, publicHealth, strategyFor, breakerOpen } = require('./lib/connector-contract.cjs');
 const { loadPacks, packFor, packSummary } = require('./lib/connector-packs.cjs');
 const { createProviderFlows } = require('./lib/provider-flows.cjs');
@@ -55,10 +54,8 @@ app.setPath('userData', dataDir);
 const store = createDataStore({ dataDir });
 const logger = createLogger({ dataDir });
 const backups = createBackupManager({ dataDir, logger });
-// Origines autorisées dans les fenêtres de connexion Electron. Seule la fenêtre
-// e-mail d'Ollama utilise cette liste ; Ollama (Google), Claude, Grok, Z.ai et
-// OpenAI s'authentifient dans un Chrome/Edge externe ou via Codex.
-const ACCOUNT_ORIGINS = [...new Set([OLLAMA_ORIGIN, 'https://accounts.google.com'])];
+// Partition de l'ancienne connexion Ollama (retirée en 0.6.22), vidée au démarrage.
+const LEGACY_OLLAMA_PARTITION = 'persist:ollama-account';
 // Partition de l'ancienne connexion OrcaRouter (retirée en 0.6.17), vidée au démarrage.
 const LEGACY_ORCA_PARTITION = 'persist:orcarouter-account';
 // Mode diagnostic (`verify:connections`, `update:portable`) : Chromium écrit
@@ -94,7 +91,7 @@ const updater = createUpdater({
 const apiFetch = (...args) => session.defaultSession.fetch(...args);
 // Cooldowns 429 des clés API : store synchrone exigé par fetchUsage, adossé à
 // state.apiCooldowns (persisté, plafonné à 100 entrées) pour survivre au
-// redémarrage. Ne duplique pas la logique Ollama, qui vit dans sa lib.
+// redémarrage.
 const cooldowns = {
   get(fingerprint) {
     const until = state?.apiCooldowns?.[fingerprint];
@@ -129,7 +126,6 @@ const claudeCli = createClaudeCli();
 let quickDesiredHeight = 660;
 let connectorPacks = new Map();
 let connectorPackErrors = [];
-const ollamaSession = () => session.fromPartition('persist:ollama-account');
 let claudeTimer;
 const isConnected = p => connectors[p.id]?.mode === 'account' ? Boolean(p.accountSession) : credentials.has(p.id);
 const busy = new Map();
@@ -166,19 +162,10 @@ const openAiAccount = createOpenAiAccount({
 });
 
 const providerFlows = createProviderFlows({
-  BrowserWindow,
-  secureAccountWindow,
-  ACCOUNT_ORIGINS,
-  OLLAMA_ORIGIN,
-  SETTINGS_URL,
-  dataDir,
   getState: () => state,
-  getMainWindow: () => mainWindow,
   provider,
   isTracked,
-  isConnected: p => isConnected(p),
   disconnecting,
-  busy,
   isQuitting: () => quitting,
   broadcast: () => broadcast(),
   persist: () => persist(),
@@ -186,19 +173,13 @@ const providerFlows = createProviderFlows({
   record,
   markHealthSuccess,
   markHealthFailure,
-  showMain,
   syncOne: (id, options) => syncOne(id, options),
   claudeReader,
   claudeCli,
   antigravityTransport,
-  fetchOllamaCredits,
-  ollamaSession,
-  openOllamaBrowser,
-  assumeOllamaFree,
 });
 const {
   syncClaudeWhenDue, verifyClaude, connectClaude, verifyAntigravity,
-  openOllamaSystemAccount, openOllamaAccount, verifyOllamaAccount,
 } = providerFlows;
 
 const connectorSync = createConnectorSync({
@@ -220,8 +201,6 @@ const connectorSync = createConnectorSync({
   apiFetch,
   cooldowns,
   endpointFor: id => packFor(connectorPacks, id)?.endpoint,
-  fetchOllamaCredits,
-  ollamaSession,
   openAiAccount,
   verifyAntigravity,
   verifyClaude,
@@ -263,26 +242,18 @@ function publicState() {
   // L'ordre de consommation a été retiré : aucun `strategy` n'est exposé.
   delete visibleState.strategy;
   const flows = providerFlows.info();
-  // Ollama : les crédits d'usage exposés sont les derniers connus, relus dans
-  // l'historique ; les autres relevés sont transmis tels quels.
-  function presentSnapshot(p) {
-    if (p.id !== 'ollama' || !p.snapshot) return {};
-    return { snapshot: { ...p.snapshot, usageCredits: lastKnownUsageCredits(p.snapshot, history) } };
-  }
   // Lien de compte exposé selon le fournisseur : parcours dédié (Antigravity,
-  // Claude, OpenAI, Ollama), lecteur de compte web, sinon rien.
+  // Claude, OpenAI), lecteur de compte web, sinon rien.
   function presentAccountConnection(p) {
     if (p.id === 'antigravity') return { accountConnection: flows.antigravity };
     if (p.id === 'claude') return { accountConnection: flows.claude };
     if (p.id === 'openai') return { accountConnection: openAiAccount.info() };
-    if (p.id === 'ollama') return { accountConnection: flows.ollama };
     if (connectors[p.id]?.browserAccount) return { accountConnection: subscriptionAccounts.info(p.id) };
     return {};
   }
   function presentProvider(p) {
     return {
       ...p,
-      ...presentSnapshot(p),
       connector: connectionInfo(p.id),
       connected: isConnected(p),
       syncing: busy.has(p.id),
@@ -332,9 +303,6 @@ function provider(id) {
   return p;
 }
 function record(p, snapshot) {
-  // Ollama : le forfait lu (Free ou payant) fixe le statut avant tout affichage.
-  applyOllamaPlan(p, snapshot);
-  if (p.id === 'ollama' && p.subscriptionStatus === 'expired' && snapshot.source === 'api') snapshot = asOllamaFreeSnapshot(snapshot);
   // Valider AVANT de toucher au dernier relevé : une réponse valide HTTP mais
   // illisible ne doit jamais remplacer un relevé sain ni afficher un faux zéro.
   assertSnapshot(p.id, snapshot);
@@ -426,12 +394,9 @@ async function eraseAllData() {
   // Les parcours fermés peuvent avoir persisté leur état final : on revide
   // avant de supprimer les fichiers.
   await Promise.allSettled([store.settle(), credentials.settled()]);
-  await Promise.allSettled([session.fromPartition(LEGACY_ORCA_PARTITION).clearStorageData(), ollamaSession().clearStorageData()]);
+  await Promise.allSettled([session.fromPartition(LEGACY_ORCA_PARTITION).clearStorageData(), session.fromPartition(LEGACY_OLLAMA_PARTITION).clearStorageData()]);
   await credentials.load({});
   claudeReader.clear();
-  // Cooldowns mémoire Ollama : un effacement complet ne doit pas laisser
-  // l'utilisateur bloqué 60 s sur des compteurs qu'il vient de réinitialiser.
-  resetOllamaRateLimit();
   announced.clear();
   await Promise.allSettled([
     store.remove('state.json'),
@@ -439,6 +404,7 @@ async function eraseAllData() {
     store.remove('account-browsers'),
     store.remove('temporary-account-browsers'),
     store.remove('state.before-subscription-removal.json'),
+    store.remove('state.before-ollama-removal.json'),
     store.remove('state.before-orca-balance-fix.json'),
     ...ERASABLE_CACHE_ENTRIES.map(name => store.remove(name)),
   ]);
@@ -487,16 +453,12 @@ function registerIpc() {
     apiSpending.markTopUp(provider(id), topUpId, offered);
     await persist(); broadcast(); return publicState();
   });
-  handle('ollama:open-account', openOllamaSystemAccount);
-  handle('ollama:open-email', providerFlows.openOllamaEmailAccount);
-  handle('ollama:verify-account', () => verifyOllamaAccount());
   handle('account:open', async id => {
     provider(id);
     if (disconnecting.has(id) || quitting) throw new Error('Déconnexion en cours.');
     if (id === 'antigravity') return verifyAntigravity();
     if (id === 'claude') return connectClaude();
     if (id === 'openai') return openAiAccount.open();
-    if (id === 'ollama') return openOllamaAccount();
     return subscriptionAccounts.open(id);
   });
   handle('account:verify', async id => {
@@ -506,7 +468,6 @@ function registerIpc() {
       if (id === 'openai') await openAiAccount.read(provider(id).accountSession?.identity);
       else if (id === 'antigravity') await verifyAntigravity();
       else if (id === 'claude') await verifyClaude({ manual: true });
-      else if (id === 'ollama') await verifyOllamaAccount();
       else await subscriptionAccounts.read(id, { background: true, interactive: true });
     } catch (error) {
       // Les connecteurs dédiés enregistrent déjà leur santé ; ce filet couvre
@@ -530,17 +491,11 @@ function registerIpc() {
     if (p.subscriptionStatus === 'expired' && changes.subscriptionStatus === 'active') {
       if (!changes.confirmRenewal || !changes.renewalDate || daysUntil(changes.renewalDate) <= 0) throw new Error('Confirme le renouvellement et indique une prochaine échéance future.');
       delete p.expiredAt;
-      if (p.id === 'ollama' && p.snapshot) p.snapshot = { ...p.snapshot, balances: [], quotaRemaining: null, resetAt: null, details: [], balanceLabel: 'Crédits mensuels à vérifier' };
     }
     delete changes.confirmRenewal;
-    if ('subscriptionStatus' in changes) changes.active = changes.subscriptionStatus === 'active' || (p.id === 'ollama' && changes.subscriptionStatus === 'expired');
+    if ('subscriptionStatus' in changes) changes.active = changes.subscriptionStatus === 'active';
     else if (p.type === 'subscription' && 'active' in changes) changes.subscriptionStatus = changes.active ? 'active' : 'paused';
-    // Ollama : un arrêt choisi prime sur le forfait payant encore affiché par
-    // le site jusqu'à la fin de la période réglée ; une réactivation le lève.
-    if (p.id === 'ollama' && changes.subscriptionStatus === 'expired') p.endedByUser = true;
-    if (p.id === 'ollama' && changes.subscriptionStatus === 'active') delete p.endedByUser;
     Object.assign(p, changes);
-    if (p.id === 'ollama' && p.subscriptionStatus === 'expired') p.snapshot = asOllamaFreeSnapshot(p.snapshot);
     expireSubscriptions(state.providers);
     await persist(); broadcast(); return publicState();
   });
@@ -567,7 +522,6 @@ function registerIpc() {
     if (disconnecting.has(id)) throw new Error('Déconnexion en cours.');
     disconnecting.add(id);
     try {
-      if (id === 'ollama') await providerFlows.cancelOllama();
       if (busy.has(id)) await busy.get(id).catch(() => {});
       if (id === 'antigravity') {
         await providerFlows.cancelAntigravity();
@@ -583,11 +537,6 @@ function registerIpc() {
       if (id === 'openai') { await openAiAccount.disconnect(); await subscriptionAccounts.disconnect(id); delete provider(id).accountSession; }
       if (connectors[id]?.browserAccount) {
         await subscriptionAccounts.disconnect(id);
-        delete provider(id).accountSession;
-      }
-      if (id === 'ollama') {
-        await ollamaSession().clearStorageData();
-        await deleteOllamaAccountProfile(dataDir);
         delete provider(id).accountSession;
       }
       await credentials.delete(id);
@@ -683,7 +632,7 @@ else {
       // Cooldowns 429 expirés : purgés dès le chargement, avant toute lecture.
       cooldowns.prune(Date.now());
       // Restes d'une exécution interrompue : `.tmp`, port de diagnostic obsolète,
-      // sauvegardes en surnombre (2 conservées) et profils temporaires orphelins.
+      // sauvegardes en surnombre (3 conservées) et profils temporaires orphelins.
       await purgeLeftovers(dataDir, {
         preserveDevToolsPort: diagnosticMode,
         sweepTemporaryProfiles: typeof accountBrowser.sweepTemporaryProfiles === 'function' ? accountBrowser.sweepTemporaryProfiles : null,
@@ -693,6 +642,10 @@ else {
       // Chrome dédié est supprimé à chaque démarrage tant qu'il existe.
       if (loaded.legacyOrcaRouter) await session.fromPartition(LEGACY_ORCA_PARTITION).clearStorageData().catch(() => logger.warn('Ancienne session OrcaRouter non effacée.'));
       await accountBrowser.deleteOrcaAccountProfile(dataDir).catch(() => logger.warn('Ancien profil OrcaRouter verrouillé : il sera supprimé au prochain démarrage.'));
+      // Ollama retiré en 0.6.22 : session Electron et profil Chrome contiennent des
+      // cookies de session. Vidés à chaque démarrage tant qu'ils existent.
+      await session.fromPartition(LEGACY_OLLAMA_PARTITION).clearStorageData().catch(() => logger.warn('Ancienne session Ollama non effacée.'));
+      await deleteLegacyOllamaProfile(dataDir).catch(() => logger.warn('Ancien profil Ollama verrouillé : il sera supprimé au prochain démarrage.'));
       const keyDocument = await store.readJSON('credentials.json');
       if (keyDocument) credentials.load(keyDocument);
       registerIpc();

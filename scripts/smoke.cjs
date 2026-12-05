@@ -1,6 +1,6 @@
 // Smoke test Electron 0.3.0 — renderer refondu + socle main.cjs durci.
 // Couvre : inventaire, stratégie, édition, historique, clés API chiffrées,
-// sessions de compte (Ollama/OpenAI/Grok/Z.ai/Claude/Antigravity), états
+// sessions de compte (OpenAI/Grok/Z.ai/Claude/Antigravity), états
 // de connexion transitoires/expirés, thème clair/sombre/système, version
 // dynamique, export nettoyé, effacement des données, widget, tray, redémarrage.
 // Aucune requête réelle vers un fournisseur : les transports sont simulés.
@@ -113,6 +113,10 @@ async function main() {
   // État initial déterministe : thème clair forcé (le seed par défaut est « system »).
   const initial = createSeed();
   initial.settings.theme = 'light';
+  // Ollama retiré en 0.6.22 : une fiche historique (0.6.21) doit disparaître au
+  // démarrage, avec son relevé, et laisser une copie intégrale.
+  initial.providers.push({ id: 'ollama', name: 'Ollama', type: 'subscription', active: true, subscriptionStatus: 'expired', accountSession: { kind: 'ollama-credits' }, snapshot: { source: 'api', updatedAt: '2026-11-01T10:00:00.000Z', connectorVersion: 'ollama-monthly-credits-v1', planTier: 'free', balances: [], quotaRemaining: 100 } });
+  initial.history = [{ id: 'legacy-ollama', providerId: 'ollama', quotaRemaining: 100 }];
   await fs.writeFile(path.join(dataDir, 'state.json'), JSON.stringify(initial));
 
   desktop = await launch(dataDir, home);
@@ -152,7 +156,7 @@ async function main() {
   assert.equal(brandLogo.loaded, true, 'le logo Lasmium doit être chargé');
   assert.ok(brandLogo.width >= 32, `logo Lasmium trop petit : ${brandLogo.width}px`);
   assert.equal(await page.title(), 'Lasmium TOKENS-HUB');
-  assert.equal(await page.locator('.cards .card').count(), 9);
+  assert.equal(await page.locator('.cards .card').count(), 11);
   // Recommandations/ordre de consommation retirés (T16) : aucun panneau, action ni
   // texte de stratégie dans le tableau de bord.
   assert.equal(await page.locator('.strategy-panel, .strategy-current, .strategy-next, .strategy-api, .strategy-details, #strategy-form, [data-action="strategy-settings"]').count(), 0);
@@ -213,12 +217,12 @@ async function main() {
   // Navigation, recherche, filtres
   // ------------------------------------------------------------------ *
   await page.locator('[data-nav="subscriptions"]').first().click();
-  assert.equal(await page.locator('.data-table tbody tr').count(), 6);
+  assert.equal(await page.locator('.data-table tbody tr').count(), 8);
   await page.screenshot({ path: path.join(results, 'subscriptions.png'), fullPage: true });
   await page.locator('[data-nav="connections"]').click();
-  assert.equal(await page.locator('.connection-card').count(), 9);
+  assert.equal(await page.locator('.connection-card').count(), 11);
   assert.equal(await page.locator('.health-panel').count(), 1);
-  assert.equal(await page.locator('.health-row').count(), 9);
+  assert.equal(await page.locator('.health-row').count(), 11);
   assert.match(await page.locator('.health-panel').innerText(), /Santé des connexions/);
   assert.match(await page.locator('.health-packs').innerText(), /Packs signés actifs/);
   const packState = await page.evaluate(() => window.lasmium.getState());
@@ -417,60 +421,19 @@ async function main() {
   const router = page.locator('.card').filter({ has: page.locator('[data-open="openrouter"]') });
 
   // ------------------------------------------------------------------ *
-  // Ollama : session isolée, lecture des crédits, session invalide, reprise
+  // Ollama retiré en 0.6.22 : fiche historique purgée, aucune carte, aucune
+  // connexion, aucune IPC, et copie intégrale avant le retrait.
   // ------------------------------------------------------------------ *
-  await desktop.evaluate(({ session }) => {
-    const isolated = session.fromPartition('persist:ollama-account');
-    isolated.protocol.handle('https', () => new Response('<!doctype html><title>Ollama account test</title><p>Signed-in settings</p>', { headers: { 'content-type': 'text/html' } }));
-    isolated.fetch = async url => {
-      // Tableau de bord absent (404) : repli sur l'ancienne page /settings.
-      if (url === 'https://ollama.com/dashboard') return { ok: false, status: 404 };
-      if (url !== 'https://ollama.com/settings') throw new Error('Unexpected settings URL');
-      return { ok: true, status: 200, url, text: async () => '<h2>Included usage Pro</h2><h3>Monthly usage</h3><span>$12.50 of $60.00 used</span><span data-time="2026-10-07T12:00:00Z">Resets</span><h3>Usage credits</h3><span>$2.98</span><small>Current balance</small>' };
-    };
-  });
-  await openProvider(page, 'ollama', 'connection');
-  assert.equal(await page.locator('#api-key').count(), 0);
-  assert.equal(await page.locator('[data-action="ollama-open"]').count(), 1);
-  // Le parcours email/IPC conservé par main.cjs est exercé directement : le
-  // renderer 0.3.0 propose le navigateur système (ollama-open) en priorité.
-  const ollamaOpened = desktop.waitForEvent('window');
-  await page.evaluate(() => window.lasmium.openOllamaEmail());
-  const ollamaWindow = await ollamaOpened;
-  await ollamaWindow.waitForURL('https://ollama.com/settings');
-  assert.equal(await ollamaWindow.evaluate(() => typeof window.lasmium), 'undefined');
-  assert.equal(await desktop.evaluate(({ BrowserWindow, session }) => BrowserWindow.getAllWindows().find(w => w.webContents.getURL().startsWith('https://ollama.com')).webContents.session === session.fromPartition('persist:orcarouter-account')), false);
-  await page.waitForSelector('.connection-success');
-  await page.screenshot({ path: path.join(results, 'ollama-account.png') });
-  let ollamaState = await page.evaluate(() => window.lasmium.getState());
-  assert.equal(ollamaState.providers.find(p => p.id === 'ollama').snapshot.balances[0].remaining, 47.5);
-  assert.equal(ollamaState.providers.find(p => p.id === 'ollama').snapshot.usageCredits.remaining, 2.98);
-  assert.match(await page.locator('.dialog-body').innerText(), /Réserve supplémentaire/);
-  assert.equal(ollamaState.providers.find(p => p.id === 'ollama').amount, null);
-  assert.equal(ollamaState.providers.find(p => p.id === 'ollama').connected, true);
-  // Couvre P0-5/P0-6 : une panne passagère (HTTP 500) conserve la session et le
-  // dernier relevé ; seule une session refusée (redirection) l'efface.
-  await desktop.evaluate(({ session }) => { session.fromPartition('persist:ollama-account').fetch = async () => ({ ok: false, status: 500 }); });
-  ollamaState = await page.evaluate(() => window.lasmium.syncOne('ollama'));
-  const ollamaTransient = ollamaState.providers.find(p => p.id === 'ollama');
-  assert.match(ollamaTransient.error, /HTTP 500/);
-  assert.equal(ollamaTransient.connected, true);
-  assert.deepEqual(ollamaTransient.accountSession, { kind: 'ollama-credits' });
-  assert.equal(ollamaTransient.snapshot.balances[0].remaining, 47.5);
-  // Session invalide : la connexion est retirée mais le dernier relevé reste.
-  await desktop.evaluate(({ session }) => { session.fromPartition('persist:ollama-account').fetch = async () => ({ ok: false, status: 302 }); });
-  ollamaState = await page.evaluate(() => window.lasmium.syncOne('ollama'));
-  const ollamaExpired = ollamaState.providers.find(p => p.id === 'ollama');
-  assert.match(ollamaExpired.error, /expirée/);
-  assert.equal(ollamaExpired.connected, false);
-  assert.equal(ollamaExpired.snapshot.balances[0].remaining, 47.5);
-  await closeDialog(page);
-  // Reprise : une vérification réussie rétablit la session avant le premier fetch.
-  await desktop.evaluate(({ session }) => {
-    session.fromPartition('persist:ollama-account').fetch = async url => ({ ok: true, status: 200, url, text: async () => '<h2>Included usage Pro</h2><h3>Monthly usage</h3><span>$12.50 of $60.00 used</span><h3>Usage credits</h3><span>$2.98</span><small>Current balance</small>' });
-  });
-  ollamaState = await page.evaluate(() => window.lasmium.verifyOllamaAccount());
-  assert.equal(ollamaState.providers.find(p => p.id === 'ollama').connected, true);
+  assert.equal(await page.locator('[data-open="ollama"]').count(), 0);
+  assert.equal(await page.evaluate(() => typeof window.lasmium.openOllamaAccount), 'undefined');
+  assert.equal(await page.evaluate(() => typeof window.lasmium.openOllamaEmail), 'undefined');
+  assert.equal(await page.evaluate(() => typeof window.lasmium.verifyOllamaAccount), 'undefined');
+  const ollamaRemoved = await page.evaluate(() => window.lasmium.getState());
+  assert.equal(ollamaRemoved.providers.some(p => p.id === 'ollama'), false);
+  assert.equal((await page.evaluate(() => window.lasmium.getHistory())).some(entry => entry.providerId === 'ollama'), false, 'le relevé Ollama ne reste pas dans l’historique');
+  const ollamaBackup = JSON.parse(await fs.readFile(path.join(dataDir, 'state.before-ollama-removal.json'), 'utf8'));
+  assert.equal(ollamaBackup.providers.some(p => p.id === 'ollama'), true, 'copie intégrale avant retrait');
+  await page.locator('[data-nav="overview"]').click();
   assert.ok((await router.innerText()).includes('74,50'));
   // Un échec de rafraîchissement (429) conserve le dernier relevé valide.
   await desktop.evaluate(() => { process.mainModule.require('electron').session.defaultSession.fetch = async () => ({ ok: false, status: 429 }); });
@@ -528,7 +491,7 @@ async function main() {
   }
   const exportedDocument = JSON.parse(exported);
   assert.equal(exportedDocument.version, packageJson.version);
-  assert.equal(exportedDocument.inventory.length, 9);
+  assert.equal(exportedDocument.inventory.length, 11);
   assert.equal(exportedDocument.history.length, historyCountBeforeExport);
   // L'ordre de consommation a été retiré : l'export ne contient plus `strategy`.
   assert.equal('strategy' in exportedDocument, false);
@@ -595,11 +558,11 @@ const fontBytes = await fs.readFile(fontFile);
     return quickWindow.getBounds();
   });
   assert.ok(Math.abs(quickBounds.width - 360) <= 4 && Math.abs(quickBounds.height - 660) <= 4, `taille de fenêtre inattendue : ${JSON.stringify(quickBounds)}`);
-  assert.equal(await quick.locator('.quick-row').count(), 9);
+  assert.equal(await quick.locator('.quick-row').count(), 11);
   // Ordre de l'inventaire : abonnements en tête, puis API (aucun classement).
-  assert.deepEqual(await quick.locator('.quick-row').evaluateAll(rows => rows.map(row => row.dataset.provider)), ['openai', 'claude', 'grok', 'antigravity', 'zai', 'ollama', 'openrouter', 'deepseek', 'runinfra']);
+  assert.deepEqual(await quick.locator('.quick-row').evaluateAll(rows => rows.map(row => row.dataset.provider)), ['openai', 'claude', 'grok', 'antigravity', 'zai', 'opencode-go', 'copilot', 'mistral-vibe', 'openrouter', 'deepseek', 'runinfra']);
   assert.deepEqual(await quick.locator('.quick-group-title').allTextContents(), ['Abonnements', 'API']);
-  assert.match(await quick.locator('.quick-count').innerText(), /9 comptes · 6 abonnements · 3 API/);
+  assert.match(await quick.locator('.quick-count').innerText(), /11 comptes · 8 abonnements · 3 API/);
   assert.match(await quick.locator('.quick-refresh-status').innerText(), /Actualisation désactivée/);
   // Aucune recommandation/ordre de consommation ni ancien classement dans le widget.
   assert.equal(await quick.locator('.quick-strategy, .quick-api, .quick-api-providers, [data-api-provider], .quick-columns').count(), 0);
@@ -624,7 +587,7 @@ const fontBytes = await fs.readFile(fontFile);
   const quickIcons = await quick.locator('.quick-provider .logo img').evaluateAll(images => images
     .filter(image => image.offsetParent !== null)
     .map(image => ({ width: image.getBoundingClientRect().width, height: image.getBoundingClientRect().height, loaded: image.complete && image.naturalWidth > 0 })));
-  assert.equal(quickIcons.length, 9);
+  assert.equal(quickIcons.length, 11);
   for (const providerIcon of quickIcons) {
     assert.ok(providerIcon.loaded, 'icône de fournisseur non chargée');
     assert.ok(providerIcon.width >= 14 && providerIcon.width <= 22, `icône non rendue à ~18 px : ${providerIcon.width}`);
@@ -646,7 +609,7 @@ const fontBytes = await fs.readFile(fontFile);
   await quick.screenshot({ path: path.join(results, 'quick.png') });
   // Niveau toujours textuel, une information par fenêtre, aucun « +N ».
   const quickLevels = await quick.locator('.quick-level').allTextContents();
-  assert.equal(quickLevels.length, 9);
+  assert.equal(quickLevels.length, 11);
   for (const quickLevel of quickLevels) assert.match(quickLevel, /Épuisé|Critique|Bas|Suffisant|Indisponible/);
   // Chips T19 : classe .level-pill + .quick-level, texte visible et title explicite.
   const quickChips = await quick.locator('.quick-level').evaluateAll(chips => chips.map(chip => ({
@@ -657,10 +620,19 @@ const fontBytes = await fs.readFile(fontFile);
     assert.match(chip.classes, /resource-(?:empty|critical|low|healthy|unknown)/);
     assert.match(chip.title, /Ressource suffisante|Bas · ≤|Critique · ≤|Ressource épuisée|Donnée indisponible/);
   }
-  assert.ok(await quick.locator('[data-provider="ollama"] .quick-fact').count() >= 1, 'Ollama doit afficher ses informations dans le widget');
+  // Les soldes API (USD et CNY) sont vérifiés dans les fixtures T19 ci-dessous.
+  // Relevé à vérifier : la ligne porte `.quick-stale`, jamais un âge permanent.
+  await quick.evaluate(() => {
+    globalThis.staleOriginalState = state;
+    state = structuredClone(state);
+    state.providers.find(p => p.id === 'grok').error = 'Dernier relevé conservé.';
+    renderQuick();
+  });
+  assert.equal(await quick.locator('[data-provider="grok"] .quick-stale').count(), 1, 'un relevé à vérifier porte .quick-stale');
+  await quick.evaluate(() => { state = globalThis.staleOriginalState; delete globalThis.staleOriginalState; renderQuick(); });
   // ------------------------------------------------------------------ *
   // T19/T21 : libellés segmentés (Hebdo/Horaire/Hebdo Fable/Hebdo Argon),
-  // toutes les fenêtres visibles, Ollama et API complets.
+  // toutes les fenêtres visibles, API complètes.
   // ------------------------------------------------------------------ *
   for (const surface of [page, quick]) await surface.evaluate(() => {
     globalThis.t19OriginalState = state;
@@ -686,11 +658,6 @@ const fontBytes = await fs.readFile(fontFile);
       snapshot: { source: 'api', updatedAt: stamp, balances: [], quotaWindows: [
         { label: '5 heures', remaining: 50 },
       ] },
-    });
-    Object.assign(state.providers.find(p => p.id === 'ollama'), {
-      active: true, connected: true, error: null, subscriptionStatus: 'active',
-      snapshot: { source: 'api', updatedAt: stamp, connectorVersion: 'ollama-monthly-credits-v1', planTier: 'free',
-        balances: [], quotaRemaining: 100, resetAt: null, usageCredits: { currency: 'USD', remaining: 1.05 } },
     });
     Object.assign(state.providers.find(p => p.id === 'deepseek'), {
       active: true, connected: true, error: null,
@@ -720,7 +687,7 @@ const fontBytes = await fs.readFile(fontFile);
     assert.match(chip.text, /Épuisé|Critique|Bas|Suffisant|Indisponible/);
     assert.match(chip.title, /Ressource suffisante|Bas · ≤|Critique · ≤|Ressource épuisée|Donnée indisponible/);
   }
-  // Widget vertical : toutes les fenêtres, aucun « +N », Ollama et API complets.
+  // Widget vertical : toutes les fenêtres, aucun « +N », API complètes.
   const widgetFacts = async id => quick.locator(`[data-provider="${id}"] .quick-fact`).evaluateAll(items => items.map(item => ({
     label: item.querySelector('.quick-fact-label')?.textContent || '',
     value: item.querySelector('.quick-fact-value')?.textContent || '',
@@ -730,9 +697,6 @@ const fontBytes = await fs.readFile(fontFile);
   assert.deepEqual((await widgetFacts('antigravity')).map(fact => fact.label),
     ['Gemini · Hebdo', 'Gemini · Horaire', 'Claude / GPT · Hebdo', 'Claude / GPT · Horaire', 'Hebdo Argon']);
   assert.deepEqual((await widgetFacts('zai')).map(fact => fact.label), ['Horaire']);
-  assert.deepEqual((await widgetFacts('ollama')).map(fact => fact.label), ['Limite Free', 'Crédits achetés']);
-  assert.match((await widgetFacts('ollama'))[0].value, /100\s*%/);
-  assert.match((await widgetFacts('ollama'))[1].value, /1,05/);
   assert.deepEqual((await widgetFacts('deepseek')).map(fact => fact.label), ['USD', 'CNY']);
   assert.equal(await quick.locator('.quick-extra').count(), 0, 'aucun compteur de segments masqués : tout est affiché');
   assert.doesNotMatch(await quick.locator('.quick-list').innerText(), /\b5 h\b/);
@@ -743,7 +707,7 @@ const fontBytes = await fs.readFile(fontFile);
     render();
   });
 
-  // Fournisseurs non suivis absents du widget (expiré non-Ollama), puis restauration.
+  // Fournisseurs non suivis absents du widget (expiré), puis restauration.
   await quick.evaluate(() => {
     globalThis.widgetOriginalState = state;
     state = structuredClone(state);
@@ -751,9 +715,9 @@ const fontBytes = await fs.readFile(fontFile);
     renderQuick();
   });
   assert.equal(await quick.locator('[data-provider="zai"]').count(), 0);
-  assert.equal(await quick.locator('.quick-row').count(), 8);
+  assert.equal(await quick.locator('.quick-row').count(), 10);
   await quick.evaluate(() => { state = globalThis.widgetOriginalState; delete globalThis.widgetOriginalState; renderQuick(); });
-  assert.equal(await quick.locator('.quick-row').count(), 9);
+  assert.equal(await quick.locator('.quick-row').count(), 11);
   // Défilement fin uniquement en cas de dépassement : hauteur réduite 360×320.
   await desktop.evaluate(({ BrowserWindow }) => {
     const quickWindow = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('mode=quick'));
@@ -794,8 +758,6 @@ const fontBytes = await fs.readFile(fontFile);
       const p = state.providers.find(p => p.id === id);
       Object.assign(p, { active: true, connected: true, error: null, snapshot: { source: 'api', updatedAt: stamp, balances: [{ currency: 'USD', remaining }], quotaRemaining: null } });
     }
-    const ollama = state.providers.find(p => p.id === 'ollama');
-    Object.assign(ollama, { active: true, connected: true, error: null, snapshot: { source: 'api', connectorVersion: 'ollama-monthly-credits-v1', updatedAt: stamp, balances: [{ currency: 'USD', remaining: 0, total: 60, used: 60 }], usageCredits: { currency: 'USD', remaining: 2.98 }, quotaRemaining: 0 } });
     const p = state.providers.find(p => p.id === 'antigravity');
     Object.assign(p, { active: true, connected: true, error: null, snapshot: { source: 'api', updatedAt: stamp, balances: [], quotaWindows: [
       { label: 'Gemini · Semaine', remaining: 0 }, { label: 'Gemini · 5 heures', remaining: 10 },
@@ -806,8 +768,6 @@ const fontBytes = await fs.readFile(fontFile);
   });
   // Cartes du tableau de bord : inchangées (statuts par fenêtre).
   assert.match(await page.locator('.card:has([data-open="openrouter"])').innerText(), /Solde épuisé/);
-  assert.match(await page.locator('.card:has([data-open="ollama"])').innerText(), /Crédits inclus épuisés · réserve disponible/);
-  assert.match(await page.locator('.card:has([data-open="ollama"])').innerText(), /Réserve supplémentaire[\s\S]*2,98/);
   assert.equal(await page.locator('.card:has([data-open="antigravity"]) .quota-period-status').count(), 1);
   assert.match(await page.locator('.card:has([data-open="antigravity"]) .quota-period-status').innerText(), /Limite Gemini · hebdo atteinte/);
   // Widget vertical : une ligne par information, chip de niveau agrégé.
@@ -815,14 +775,6 @@ const fontBytes = await fs.readFile(fontFile);
   assert.match(await quick.locator('[data-provider="openrouter"] .quick-level').innerText(), /Épuisé/);
   assert.match(await quick.locator('[data-provider="deepseek"] .quick-level').innerText(), /Critique/);
   assert.match(await quick.locator('[data-provider="runinfra"] .quick-level').innerText(), /Bas/);
-  assert.match(await quick.locator('[data-provider="ollama"] .quick-level').innerText(), /Épuisé/);
-  const ollamaFacts = await quick.locator('[data-provider="ollama"] .quick-fact').evaluateAll(items => items.map(item => ({
-    label: item.querySelector('.quick-fact-label')?.textContent || '',
-    value: item.querySelector('.quick-fact-value')?.textContent || '',
-  })));
-  assert.deepEqual(ollamaFacts.map(fact => fact.label), ['Limite Free', 'Crédits achetés']);
-  assert.match(ollamaFacts[0].value, /0\s*%/);
-  assert.match(ollamaFacts[1].value, /2,98/);
   // Antigravity : le chip de ligne est le niveau agrégé (Critique), mais chaque
   // fenêtre épuisée reste lisible dans sa propre ligne (Gemini · Hebdo 0 %).
   assert.match(await quick.locator('[data-provider="antigravity"] .quick-level').innerText(), /Critique/);
@@ -886,81 +838,9 @@ const fontBytes = await fs.readFile(fontFile);
   assert.equal((await page.evaluate(() => window.lasmium.getHistory())).length, historyCountBeforeExport);
   assert.ok(Object.keys(loaded.apiCooldowns || {}).length >= 0, 'apiCooldowns doit être un objet persistant');
   assert.equal(typeof loaded.apiCooldowns, 'object');
-  assert.equal(loaded.providers.find(p => p.id === 'ollama').connected, true);
-  assert.equal(loaded.providers.find(p => p.id === 'ollama').snapshot.balances[0].remaining, 47.5);
-  assert.equal(loaded.providers.find(p => p.id === 'ollama').snapshot.usageCredits.remaining, 2.98);
   await page.locator('[data-nav="settings"]').click();
   assert.equal(await page.locator('#app-version').innerText(), `Version ${packageJson.version}`);
   await page.locator('[data-nav="overview"]').click();
-
-  // ------------------------------------------------------------------ *
-  // Ollama Free : conservation des crédits achetés et de la réserve
-  // ------------------------------------------------------------------ *
-  // 0.6.10 : le forfait lu sur Ollama décide. Un forfait payant dont
-  // l'échéance est passée reste compté (« à vérifier ») ; le passage en Free
-  // vient de la page Ollama, jamais de la date.
-  let freeState = await page.evaluate(renewalDate => window.lasmium.updateProvider('ollama', { amount: 18, billingCycle: 'monthly', renewalDate }), pastDate);
-  let free = freeState.providers.find(p => p.id === 'ollama');
-  assert.equal(free.subscriptionStatus, 'active');
-  assert.equal(freeState.summary.monthly.USD, 121);
-  await desktop.evaluate(({ session }) => { session.fromPartition('persist:ollama-account').fetch = async url => ({ ok: true, status: 200, url, text: async () => '<h2>Included usage Free</h2><h3>Monthly usage</h3><p>25% used</p><h3>Usage credits</h3><span>$2.98</span><small>Current balance</small>' }); });
-  freeState = await page.evaluate(() => window.lasmium.syncOne('ollama'));
-  free = freeState.providers.find(p => p.id === 'ollama');
-  assert.equal(free.subscriptionStatus, 'expired');
-  assert.equal(free.active, true);
-  assert.equal(freeState.summary.monthly.USD, 103, 'Ollama Free est compté 0 $');
-  assert.equal(freeState.summary.unpriced, 4);
-  assert.deepEqual(free.snapshot.balances, []);
-  assert.equal(free.snapshot.quotaRemaining, 75);
-  assert.equal(free.snapshot.usageCredits.remaining, 2.98);
-  await page.waitForFunction(() => document.querySelector('.card:has([data-open="ollama"])')?.innerText.includes('Free · 0 $/mo'));
-  await page.screenshot({ path: path.join(results, 'ollama-free.png'), fullPage: true });
-  // Page officielle actuelle : ni section mensuelle ni légende « Current balance ».
-  await desktop.evaluate(({ session }) => { session.fromPartition('persist:ollama-account').fetch = async url => ({ ok: true, status: 200, url, text: async () => '<main><h1>Usage credits <span>Free</span></h1><p>$1.05</p><p>Add usage credits to pay as you go on any cloud model.</p><button>Add funds</button><h2>Usage credits used this month</h2><p>model A $1.03</p><p>model B $0.90</p><h2>Usage breakdown</h2><p>62.8%</p></main>' }); });
-  freeState = await page.evaluate(() => window.lasmium.syncOne('ollama'));
-  free = freeState.providers.find(p => p.id === 'ollama');
-  assert.equal(free.error, null); assert.equal(free.connected, true);
-  assert.equal(free.snapshot.usageCredits.remaining, 1.05);
-  assert.equal(free.snapshot.usageCredits.stale, false);
-  assert.equal(free.snapshot.quotaRemaining, null);
-  const latestReserveAt = free.snapshot.usageCredits.observedAt;
-  const currentWidget = desktop.windows().find(w => w.url().includes('mode=quick'));
-  const currentReserveCard = page.locator('.card:has([data-open="ollama"])');
-  const currentReserveRow = currentWidget.locator('[data-provider="ollama"]');
-  await currentWidget.evaluate(() => { state.providers.find(p => p.id === 'zai').subscriptionStatus = 'expired'; renderQuick(); });
-  assert.equal(await currentWidget.locator('[data-provider="zai"]').count(), 0);
-  assert.equal(await currentReserveRow.count(), 1);
-  await currentWidget.evaluate(data => receiveState(data), freeState);
-  assert.match(await page.evaluate(() => statusBadge({ ...state.providers.find(p => p.id === 'ollama'), error: 'Session absente ou expirée.' })), /Connexion à vérifier/);
-  for (const surface of [page, currentWidget]) await surface.waitForFunction(() => state.providers.find(p => p.id === 'ollama').snapshot.usageCredits.remaining === 1.05);
-  assert.match(await currentReserveCard.innerText(), /Réserve supplémentaire[\s\S]*1,05/);
-  assert.equal(await currentReserveCard.locator('.ollama-reserve.stale').count(), 0);
-  // Widget vertical : pas d'âge permanent ; la réserve Ollama est une ligne d'information.
-  const reserveFacts = await currentReserveRow.locator('.quick-fact').evaluateAll(items => items.map(item => ({
-    label: item.querySelector('.quick-fact-label')?.textContent || '',
-    value: item.querySelector('.quick-fact-value')?.textContent || '',
-  })));
-  assert.deepEqual(reserveFacts.map(fact => fact.label), ['Limite Free', 'Crédits achetés']);
-  assert.match(reserveFacts[1].value, /1,05/);
-  assert.match(await currentReserveRow.locator('.quick-level').innerText(), /Indisponible/);
-  assert.equal(await currentReserveRow.locator('[aria-label="Relevé à vérifier"]').count(), 0);
-  await currentReserveCard.screenshot({ path: path.join(results, 'ollama-current-card.png') });
-  await desktop.evaluate(({ BrowserWindow }) => {
-    const quickWindow = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('mode=quick'));
-    quickWindow.webContents.setBackgroundThrottling(false); quickWindow.removeAllListeners('blur'); quickWindow.showInactive();
-  });
-  await currentReserveRow.screenshot({ path: path.join(results, 'ollama-current-row.png') });
-  await desktop.evaluate(({ session }) => { session.fromPartition('persist:ollama-account').fetch = async url => ({ ok: true, status: 200, url, text: async () => '<main><h1>Usage credits Free</h1><h2>Usage breakdown</h2></main>' }); });
-  freeState = await page.evaluate(() => window.lasmium.syncOne('ollama'));
-  free = freeState.providers.find(p => p.id === 'ollama');
-  assert.equal(free.snapshot.usageCredits.remaining, 1.05);
-  assert.equal(free.snapshot.usageCredits.stale, true);
-  assert.equal(free.snapshot.usageCredits.observedAt, latestReserveAt);
-  for (const surface of [page, currentWidget]) await surface.waitForFunction(() => state.providers.find(p => p.id === 'ollama').snapshot.usageCredits.stale);
-  assert.match(await currentReserveCard.innerText(), /Dernière valeur connue[\s\S]*1,05/);
-  assert.match((await currentReserveRow.locator('.quick-fact').nth(1).innerText()), /1,05/);
-  assert.equal(await currentReserveRow.locator('.quick-stale').count(), 0);
-  await assert.rejects(page.evaluate(renewalDate => window.lasmium.updateProvider('ollama', { subscriptionStatus: 'active', renewalDate }), futureDate), /Confirme le renouvellement/);
 
   // ------------------------------------------------------------------ *
   // Comptes à navigateur : OpenAI (Codex), Grok, Z.ai, Claude, Antigravity
@@ -1124,7 +1004,6 @@ const fontBytes = await fs.readFile(fontFile);
   // ------------------------------------------------------------------ *
   // Antigravity : lecture locale simulée, erreur conservant le dernier relevé
   // ------------------------------------------------------------------ *
-  await page.evaluate(() => window.lasmium.disconnect('ollama'));
   await page.evaluate(() => window.lasmium.disconnect('zai'));
   // Plus de dates de réinitialisation manuelles (0.6.9) : l'API n'existe plus.
   assert.equal(await page.evaluate(() => typeof window.lasmium.saveResets), 'undefined');
@@ -1166,7 +1045,7 @@ const fontBytes = await fs.readFile(fontFile);
   await page.locator('[data-action="erase-data"]').click();
   await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('Données effacées'));
   const erased = await page.evaluate(() => window.lasmium.getState());
-  assert.equal(erased.providers.length, 9);
+  assert.equal(erased.providers.length, 11);
   assert.equal(erased.historyCount, 0);
   assert.equal(erased.providers.every(p => !p.connected), true);
   assert.equal(await page.evaluate(async () => (await window.lasmium.getHistory()).length), 0);
@@ -1176,10 +1055,10 @@ const fontBytes = await fs.readFile(fontFile);
     await assert.rejects(fs.access(path.join(dataDir, name)), { code: 'ENOENT' }, `${name} doit être supprimé`);
   }
   const erasedState = JSON.parse(await fs.readFile(path.join(dataDir, 'state.json'), 'utf8'));
-  assert.equal(Array.isArray(erasedState.providers) && erasedState.providers.length, 9);
+  assert.equal(Array.isArray(erasedState.providers) && erasedState.providers.length, 11);
   assert.deepEqual(erasedState.history, []);
   await desktop.close(); desktop = null;
-  console.log('PASS: marque Lasmium TOKENS-HUB, logo, thèmes clair/sombre/système, version dynamique, app:info, erase-data, recommandations retirées, inventaire 9 fournisseurs (OrcaRouter retiré), recherche/filtres, fiche abonnement à quatre champs (mensuel/annuel/paiement unique, échéance à vérifier, fin et réactivation), suivi des dépenses API (recharge détectée, crédit offert), historique, clés chiffrées, course connect/disconnect, reprise transitoire, cooldown persistant, Orca/Ollama (session conservée puis auth invalide), Claude via Claude Code, lecteurs DOM réels, santé des connexions (10 lignes, états typés, dérive SCHEMA_DRIFT sans écraser le dernier relevé), packs signés (3) et sauvegarde d’état, polices Inter + Sora (fichiers+OFL+chargement dashboard/widget, tabular-nums), libellés Hebdo/Horaire/Hebdo Fable/Hebdo Argon et chips, widget vertical Lasmium 360×660 (10 lignes, une information par fenêtre, Ollama Free + crédits, soldes multi-devises, sans défilement ; scroll fin à 320), niveaux textuels, tray, redémarrage, Ollama Free, Antigravity, export nettoyé.');
+  console.log('PASS: marque Lasmium TOKENS-HUB, logo, thèmes clair/sombre/système, version dynamique, app:info, erase-data, recommandations retirées, inventaire 11 fournisseurs (OrcaRouter et Ollama retirés), recherche/filtres, fiche abonnement à quatre champs (mensuel/annuel/paiement unique, échéance à vérifier, fin et réactivation), suivi des dépenses API (recharge détectée, crédit offert), historique, clés chiffrées, course connect/disconnect, reprise transitoire, cooldown persistant, Claude via Claude Code, lecteurs DOM réels, santé des connexions (11 lignes, états typés, dérive SCHEMA_DRIFT sans écraser le dernier relevé), packs signés (3) et sauvegarde d’état, polices Inter + Sora (fichiers+OFL+chargement dashboard/widget, tabular-nums), libellés Hebdo/Horaire/Hebdo Fable/Hebdo Argon et chips, widget vertical Lasmium 360×660 (11 lignes, une information par fenêtre, soldes multi-devises, sans défilement ; scroll fin à 320), niveaux textuels, tray, redémarrage, Antigravity, export nettoyé.');
 }
 
 // Un smoke en échec se termine toujours : fermeture d'Electron bornée à 15 s,

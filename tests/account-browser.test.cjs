@@ -6,8 +6,8 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const {
-  ollamaCookie, openSubscriptionBrowser, openAccountBrowser, openOllamaBrowser, createCdpPipeTransport,
-  readerArguments, stopBrowserProcess, sweepTemporaryProfiles, deleteOrcaAccountProfile,
+  openSubscriptionBrowser, openAccountBrowser, createCdpPipeTransport,
+  readerArguments, stopBrowserProcess, sweepTemporaryProfiles, deleteOrcaAccountProfile, deleteLegacyOllamaProfile,
 } = require('../lib/account-browser.cjs');
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -82,14 +82,6 @@ test('Repeated Grok automatic refreshes use no browser window; login and explici
   await openSubscriptionBrowser('fixture-profile', 'grok', false, {}, dependencies);
   assert.equal(launches.at(-1).kind, 'login');
 });
-test('Session transfer strictly excludes Google, WorkOS and other domains', () => {
-  for(const domain of ['accounts.google.com','.google.com','signin.ollama.com','.evilollama.com','ollama.com.evil.example']) assert.equal(ollamaCookie({domain,name:'session',value:'test'}),null);
-  const c=ollamaCookie({domain:'.ollama.com',name:'session',value:'test',path:'/',secure:true,httpOnly:true,sameSite:'Lax',expires:1900000000});
-  assert.equal(c.url,'https://ollama.com/'); assert.equal(c.sameSite,'lax'); assert.equal(c.httpOnly,true); assert.equal(c.expirationDate,1900000000);
-  const host=ollamaCookie({domain:'ollama.com',name:'__Host-session',value:'test',path:'/',secure:true,httpOnly:true,expires:-1});
-  assert.equal(host.domain,undefined); assert.equal(host.expirationDate,undefined);
-});
-
 test('Le lecteur n’ouvre aucun port TCP : arguments pipe, flux 3/4, aucun DevToolsActivePort', async t => {
   const dir = await tempDir(t);
   const browser = fakeBrowser();
@@ -245,8 +237,8 @@ test('sweepTemporaryProfiles purge les profils temporaires orphelins sans touche
   assert.deepEqual(await sweepTemporaryProfiles(path.join(dir, 'absent')), { removed: 0, failed: 0 });
 
   const temporary = path.join(dir, 'temporary-account-browsers');
-  await fs.mkdir(path.join(temporary, 'ollama-abc', 'Default'), { recursive: true });
-  await fs.writeFile(path.join(temporary, 'ollama-abc', 'Default', 'Cookies'), 'session');
+  await fs.mkdir(path.join(temporary, 'temp-abc', 'Default'), { recursive: true });
+  await fs.writeFile(path.join(temporary, 'temp-abc', 'Default', 'Cookies'), 'session');
   await fs.writeFile(path.join(temporary, 'stray-file'), 'x');
   const dedicated = path.join(dir, 'account-browsers', 'grok');
   await fs.mkdir(dedicated, { recursive: true });
@@ -273,61 +265,18 @@ test('sweepTemporaryProfiles supprime un lien sans jamais effacer sa cible', asy
   assert.equal(await exists(path.join(temporary, 'lien')), false);
 });
 
-// Fin de connexion des navigateurs ordinaires (Ollama) : sortie du processus ET
-// libération du profil ; Chrome rend la main aussitôt si le profil est ouvert.
-test('Connexion Ollama : la lecture attend que le profil soit libéré, même si Chrome a rendu la main', async t => {
-  const dir = await tempDir(t);
-  const login = new EventEmitter();
-  login.exitCode = null; login.kill = () => {};
-  const launches = [];
-  let profileLocked = false, readerOpened = 0;
-  const native = await openOllamaBrowser(dir, {
-    launchFailureMs: 0,
-    profileInUse: () => profileLocked,
-    findBrowser: async () => 'chrome.exe',
-    openReader: async () => { readerOpened++; return { readOllamaCookies: async () => [{ url: 'https://ollama.com/', name: 'session', value: 'v' }], close: async () => {} }; },
-    spawn: (executable, args, options) => { launches.push({ args, options }); queueMicrotask(() => login.emit('spawn')); return login; },
-  });
-  assert.ok(!launches[0].args.includes('--remote-debugging-pipe'), 'la connexion se fait dans un navigateur ordinaire');
-  assert.ok(launches[0].args.includes(`--user-data-dir=${path.resolve(dir, 'account-browsers', 'ollama')}`));
-  assert.equal(native.phase(), 'login');
-  await assert.rejects(native.readOllamaCookies(), { code: 'OLLAMA_LOGIN_PENDING' });
-  profileLocked = true;
-  login.emit('exit', 0);
-  assert.equal(native.phase(), 'login', 'profil encore ouvert dans une autre fenêtre');
-  await assert.rejects(native.readOllamaCookies(), { code: 'OLLAMA_LOGIN_PENDING' });
-  profileLocked = false;
-  assert.equal(native.phase(), 'verifying');
-  assert.deepEqual((await native.readOllamaCookies()).map(cookie => cookie.name), ['session']);
-  assert.equal(readerOpened, 1);
-  assert.equal(native.phase(), 'closed');
-});
-
-test('Connexion Ollama : un navigateur qui se ferme dès son ouverture est signalé clairement', async t => {
-  const dir = await tempDir(t);
-  const login = new EventEmitter();
-  login.kill = () => {};
-  let readerOpened = 0;
-  const native = await openOllamaBrowser(dir, {
-    profileInUse: () => false,
-    findBrowser: async () => 'chrome.exe',
-    openReader: async () => { readerOpened++; throw new Error('ne doit pas être ouvert'); },
-    spawn: () => { queueMicrotask(() => login.emit('spawn')); return login; },
-  });
-  login.emit('exit', 0);
-  assert.equal(native.phase(), 'verifying');
-  await assert.rejects(native.readOllamaCookies(), { code: 'BROWSER_FAILED', message: /fermé dès son ouverture/ });
-  assert.equal(readerOpened, 0, 'aucun lecteur lancé sur un profil jamais ouvert');
-  assert.equal(native.phase(), 'closed');
-});
-
-test('OrcaRouter retiré : son ancien profil Chrome dédié est supprimé, rien d’autre', async t => {
+test('OrcaRouter et Ollama retirés : seuls leurs anciens profils Chrome dédiés sont supprimés', async t => {
   const dir = await tempDir(t);
   await fs.mkdir(path.join(dir, 'account-browsers', 'orcarouter', 'Default'), { recursive: true });
-  await fs.mkdir(path.join(dir, 'account-browsers', 'ollama'), { recursive: true });
+  await fs.mkdir(path.join(dir, 'account-browsers', 'ollama', 'Default'), { recursive: true });
+  await fs.mkdir(path.join(dir, 'account-browsers', 'grok'), { recursive: true });
   await deleteOrcaAccountProfile(dir);
   assert.equal(await exists(path.join(dir, 'account-browsers', 'orcarouter')), false);
-  assert.equal(await exists(path.join(dir, 'account-browsers', 'ollama')), true);
+  assert.equal(await exists(path.join(dir, 'account-browsers', 'ollama')), true, 'la purge OrcaRouter ne touche pas au profil Ollama');
+  await deleteLegacyOllamaProfile(dir);
+  assert.equal(await exists(path.join(dir, 'account-browsers', 'ollama')), false);
+  assert.equal(await exists(path.join(dir, 'account-browsers', 'grok')), true, 'les sessions des comptes suivis restent');
   await deleteOrcaAccountProfile(dir); // absent : sans erreur
+  await deleteLegacyOllamaProfile(dir); // absent : sans erreur
   assert.equal(typeof require('../lib/account-browser.cjs').openOrcaBrowser, 'undefined');
 });

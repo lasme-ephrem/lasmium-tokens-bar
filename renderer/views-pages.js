@@ -4,7 +4,7 @@
  * Pur affichage : lit l'état global fourni par app.js, ne modifie rien, aucun accès réseau.
  * Dépend de ui-core.js, de views-shell.js (heading, syncButton, stats, toolbar,
  * resourceLegend), de views-cards.js (filteredCards, statusBadge, healthPanel,
- * providerResourceLevel, ollamaUsageCredits) et des globals
+ * providerResourceLevel) et des globals
  * d'app.js (state, filter, query, historyLoaded, historyError, historyProvider,
  * historyPeriod) au moment du rendu. reset-ui.js appelle inputField défini ici.
  * Les hooks DOM documentés dans renderer/CONTRAT-UI.md sont conservés.
@@ -36,9 +36,8 @@ function subscriptions() {
   const rows = list.map(provider => {
     const expired = provider.subscriptionStatus === 'expired';
     const overdue = subscriptionOverdue(provider);
-    const status = ollamaFree(provider) ? 'Free · compté 0 $'
-      : expired ? 'Abonnement terminé · hors coûts'
-        : overdue ? 'Échéance à vérifier' : '';
+    const status = expired ? 'Abonnement terminé · hors coûts'
+      : overdue ? 'Échéance à vérifier' : '';
     const date = provider.renewalDate ? `${renewalLabel(provider.billingCycle)} · ${shortDate(provider.renewalDate)}` : 'À préciser';
     return `<tr class="${expired ? 'expired-row' : ''}">`
       + `<td><div class="table-name">${logo(provider, true)}<div>`
@@ -61,8 +60,7 @@ function subscriptions() {
     + `<th scope="col"><span class="sr-only">Actions</span></th></tr></thead>`
     + `<tbody>${rows.join('')}</tbody></table></div>`
     + `<p class="settings-foot">Coût mensuel : mensuels + annuels ÷ 12. Les paiements uniques sont comptés à part `
-    + `jusqu’à la fin de la période payée. Une échéance dépassée reste comptée et passe « à vérifier ». `
-    + `Ollama : le forfait lu sur son site décide s’il est compté (Free = 0 $).</p>`;
+    + `jusqu’à la fin de la période payée. Une échéance dépassée reste comptée et passe « à vérifier ».</p>`;
 }
 
 /* ------------------------------------------------------------------ *
@@ -71,7 +69,7 @@ function subscriptions() {
 function connections() {
   const cards = state.providers.filter(hasConnector).map(provider => {
     const warning = provider.subscriptionStatus === 'expired'
-      ? (ollamaFree(provider) ? 'Forfait Free · compté 0 $, suivi actif' : 'Abonnement terminé · suivi arrêté')
+      ? 'Abonnement terminé · suivi arrêté'
       : provider.error ? escapeHtml(provider.error) : '';
     return `<section class="connection-card" aria-labelledby="connection-${escapeHtml(provider.id)}">`
       + `<div class="card-top">${logo(provider)}<div class="provider-title">`
@@ -191,7 +189,7 @@ function historyPage() {
     const name = state.providers.find(provider => provider.id === entry.providerId)?.name;
     const balances = entry.balances.map(balance => money(balance.remaining, balance.currency)).join(' / ');
     const quota = entry.quotaRemaining !== null
-      ? `${entry.balances.length ? ' · ' : ''}${quotaDisplay(entry.quotaRemaining, entry.providerId)} %` : '';
+      ? `${entry.balances.length ? ' · ' : ''}${entry.quotaRemaining} %` : '';
     return `<tr><td class="muted">${new Date(entry.updatedAt).toLocaleString('fr-FR')}</td>`
       + `<td>${escapeHtml(name)}</td><td>${balances}${quota}</td>`
       + `<td><span class="badge">${entry.source === 'api' ? 'API' : 'Manuel'}</span></td></tr>`;
@@ -334,7 +332,6 @@ function subscriptionOverdue(provider) {
 }
 
 function subscriptionPriceText(provider) {
-  if (ollamaFree(provider)) return 'Free · 0 $';
   if (typeof provider.amount !== 'number') return '—';
   const price = money(provider.amount, provider.currency || 'USD');
   return { monthly: `${price} / mois`, yearly: `${price} / an`, 'one-time': `${price} · une fois` }[provider.billingCycle] || price;
@@ -342,7 +339,6 @@ function subscriptionPriceText(provider) {
 
 // Ce que l'abonnement représente dans les coûts, recalculé pendant la saisie.
 function subscriptionCostLine(provider) {
-  if (ollamaFree(provider)) return 'Forfait Free lu sur Ollama : compté 0 $.';
   if (provider.subscriptionStatus === 'expired') return 'Abonnement terminé : il n’est plus compté.';
   const currency = provider.currency || 'USD';
   if (typeof provider.amount !== 'number') return 'Indique le prix pour l’inclure dans tes coûts.';
@@ -362,11 +358,8 @@ function providerInfoBody(provider) {
   const currencyOptions = currencies.map(([id, text]) =>
     `<option value="${id}"${id === provider.currency ? ' selected' : ''}>${text}</option>`).join('');
   return `<form id="provider-form">`
-    + `${expired ? `<div class="connection-note">${ollamaFree(provider)
-      ? 'Ollama indique le forfait Free : il est compté 0 $ et reste suivi. Si tu reprends un forfait payant, '
-        + 'il sera détecté à la prochaine synchronisation ; indique ici son prix et sa fréquence.'
-      : 'Tu n’as plus cet abonnement : il est exclu des coûts et du suivi. '
-        + 'Pour le réactiver, indique la prochaine échéance puis « Réactiver ».'}</div>` : ''}`
+    + `${expired ? `<div class="connection-note">Tu n’as plus cet abonnement : il est exclu des coûts et du suivi. `
+      + `Pour le réactiver, indique la prochaine échéance puis « Réactiver ».</div>` : ''}`
     + `<div class="fields">`
     + `${inputField('Forfait', 'plan', provider.plan, 'text', 'maxlength="200" placeholder="Ex. Max, Plus, Pro"', true)}`
     + `<div class="field"><label for="amount">Prix</label><div class="price-input">`
@@ -385,7 +378,7 @@ function providerInfoBody(provider) {
     + `<div class="form-actions">`
     + `${expired ? '' : '<button type="button" class="link-button" data-action="subscription-end">Je n’ai plus cet abonnement</button>'}`
     + `<button type="button" class="secondary" data-action="close-dialog">Annuler</button>`
-    + `<button type="submit" class="primary">${expired && !ollamaFree(provider) ? 'Réactiver' : 'Enregistrer'}</button></div></form>`;
+    + `<button type="submit" class="primary">${expired ? 'Réactiver' : 'Enregistrer'}</button></div></form>`;
 }
 
 function quotaWindowsNote(provider, extra = '') {
@@ -459,21 +452,12 @@ function apiSpendingBody(provider) {
 }
 
 function accountConnectionBody(provider) {
-  const prefix = (provider.connector.browserAccount || provider.connector.codexAccount || provider.connector.localAccount)
-    ? 'account' : 'ollama';
+  const prefix = 'account';
   const progress = provider.accountConnection;
-  const balanceLine = provider.connected && (provider.snapshot?.balances?.length || ollamaUsageCredits(provider))
+  const balanceLine = provider.connected && provider.snapshot?.balances?.length
     ? `<div class="source-note">`
-      + `${provider.snapshot?.balances?.length
-        ? `<strong>${escapeHtml(provider.snapshot.balanceLabel || 'Solde du portefeuille')} : `
-          + `${provider.snapshot.balances.map(balance => money(balance.remaining, balance.currency)).join(' / ')}</strong>`
-        : ''}`
-      + `${provider.id === 'ollama'
-        ? `<br><strong>${ollamaUsageCredits(provider)?.stale ? 'Dernier solde acheté connu' : 'Réserve supplémentaire'} : `
-          + `${ollamaUsageCredits(provider) ? money(ollamaUsageCredits(provider).remaining, 'USD') : '—'}</strong>`
-          + `${ollamaUsageCredits(provider)?.stale
-            ? `<br>Dernière lecture : ${age(ollamaUsageCredits(provider).observedAt)}` : ''}`
-        : ''}`
+      + `<strong>${escapeHtml(provider.snapshot.balanceLabel || 'Solde du portefeuille')} : `
+      + `${provider.snapshot.balances.map(balance => money(balance.remaining, balance.currency)).join(' / ')}</strong>`
       + `${(provider.snapshot?.details || []).map(detail =>
         `<br>${escapeHtml(detail.label)} : ${money(detail.amount, detail.currency)}`).join('')}`
       + `${provider.snapshot?.resetAt
@@ -492,12 +476,7 @@ function accountConnectionBody(provider) {
       ? `<p class="${progress.status === 'error' ? 'form-error' : 'connection-note'}" role="status"`
         + ` id="${prefix}-connection-progress">${escapeHtml(progress.message)}</p>` : ''}`
     + `${balanceLine}`
-    + `<p class="source-note">${provider.id === 'ollama'
-      ? (ollamaUsageCredits(provider)?.stale
-        ? 'Ollama ne fournit pas de montant plus récent ; cette valeur est le dernier solde acheté confirmé. '
-        : 'Le montant des crédits achetés est affiché avec le compte Ollama. ')
-      : ''}`
-    + `${provider.connector.codexAccount
+    + `<p class="source-note">${provider.connector.codexAccount
       ? 'La session est gérée par Codex sur ce PC.'
       : 'La session reste dans un navigateur isolé de l’application.'}`
     + ` Aucun mot de passe n’est lu par Lasmium TOKENS-HUB.</p>`

@@ -1,23 +1,18 @@
 'use strict';
-// Tests unitaires de la fabrique createProviderFlows : parcours Claude,
-// Antigravity et Ollama exercés sans Electron, sans réseau et sans
-// horloge réelle. Chaque service injecté par main.cjs est remplacé par un double
-// observable ; les timers (setInterval) et la date sont simulés par node:test.
+// Tests unitaires de la fabrique createProviderFlows : parcours Claude et
+// Antigravity exercés sans Electron, sans réseau et sans horloge réelle. Chaque
+// service injecté par main.cjs est remplacé par un double observable ; les
+// timers (setInterval) et la date sont simulés par node:test.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const os = require('node:os');
 const path = require('node:path');
 const { createProviderFlows, CLAUDE_CONNECTED_MESSAGE } = require('../lib/provider-flows.cjs');
-const { OLLAMA_ORIGIN, SETTINGS_URL } = require('../lib/ollama-account.cjs');
-const { isTracked } = require('../lib/domain.cjs');
-const { assumeOllamaFree } = require('../lib/connector-sync.cjs');
 const { assertSnapshot, healthSuccess, healthFailure, strategyFor } = require('../lib/connector-contract.cjs');
 
 const T0 = Date.parse('2026-11-04T10:00:00.000Z');
 const MINUTE = 60 * 1000;
 const DATA_DIR = path.join(os.tmpdir(), 'lasmium-provider-flows-tests');
-// Même liste que main.cjs : les deux fenêtres internes n'acceptent que ces origines.
-const ACCOUNT_ORIGINS = [...new Set([OLLAMA_ORIGIN, 'https://accounts.google.com'])];
 
 // --- Outils ------------------------------------------------------------------
 
@@ -56,106 +51,6 @@ function antigravitySnapshotAt(ms, extra = {}) {
     ...extra,
   };
 }
-function ollamaSnapshotAt(ms, extra = {}) {
-  return {
-    updatedAt: new Date(ms).toISOString(), connectorVersion: 'ollama-monthly-credits-v1', planTier: 'pro',
-    balances: [{ currency: 'USD', remaining: 47.5, total: 60, used: 12.5 }], quotaRemaining: 79, usageCredits: null,
-    ...extra,
-  };
-}
-
-// --- Doubles Electron ----------------------------------------------------------
-
-// BrowserWindow simulé : seules les méthodes utilisées par provider-flows sont
-// fournies. `close()` émet « closed » immédiatement, comme une fenêtre détruite.
-function windowFactory(windows, defaults) {
-  return class FakeBrowserWindow {
-    constructor(options = {}) {
-      this.options = options;
-      this.destroyed = false;
-      this.listeners = new Map();
-      this.loaded = [];
-      this.shown = 0;
-      this.focused = 0;
-      this.loadError = defaults.loadError || null;
-      const contents = { url: 'about:blank', scriptResult: null, scriptError: null, executions: 0 };
-      contents.getURL = () => contents.url;
-      contents.executeJavaScript = async () => {
-        contents.executions++;
-        if (contents.scriptError) throw contents.scriptError;
-        return contents.scriptResult;
-      };
-      this.webContents = contents;
-      windows.push(this);
-    }
-    on(event, listener) { this.listeners.set(event, [...(this.listeners.get(event) || []), listener]); }
-    emit(event) { for (const listener of this.listeners.get(event) || []) listener(); }
-    async loadURL(url) {
-      this.loaded.push(url);
-      if (this.loadError) throw this.loadError;
-      this.webContents.url = url;
-    }
-    isDestroyed() { return this.destroyed; }
-    show() { this.shown++; }
-    focus() { this.focused++; }
-    close() {
-      if (this.destroyed) return;
-      this.destroyed = true;
-      this.emit('closed');
-    }
-  };
-}
-
-// Session Electron partitionnée : gestionnaires de permission, écouteurs,
-// cookies et fetch (interdit : aucun réseau dans ces tests).
-function sessionDouble(name) {
-  const stored = [];
-  const session = {
-    name,
-    lasmiumConfigured: undefined,
-    listeners: new Map(),
-    permissionRequestHandler: null,
-    permissionCheckHandler: null,
-    flushes: 0,
-    cleared: 0,
-    fetchCalls: 0,
-    setPermissionRequestHandler(handler) { session.permissionRequestHandler = handler; },
-    setPermissionCheckHandler(handler) { session.permissionCheckHandler = handler; },
-    on(event, listener) { session.listeners.set(event, [...(session.listeners.get(event) || []), listener]); },
-    async fetch() { session.fetchCalls++; throw new Error('Aucun accès réseau dans les tests.'); },
-    cookies: {
-      stored,
-      async set(cookie) { stored.push(cookie); },
-      async get() { return [...stored]; },
-      async flushStore() { session.flushes++; },
-    },
-    async clearStorageData() { session.cleared++; stored.length = 0; },
-  };
-  return session;
-}
-
-// Navigateur système Ollama (lib/account-browser.cjs → openNativeOllamaLogin) :
-// phase « login » tant que Chrome/Edge est ouvert, « verifying » une fois fermé,
-// « closed » après la lecture des cookies ou une fermeture explicite.
-function ollamaBrowserDouble({ cookies = [], phase = 'login' } = {}) {
-  const browser = {
-    current: phase,
-    cookies,
-    closed: 0,
-    reads: 0,
-    phaseCalls: 0,
-    phase: () => { browser.phaseCalls++; return browser.current; },
-    async readOllamaCookies() {
-      browser.reads++;
-      if (browser.current === 'login') throw coded('OLLAMA_LOGIN_PENDING', 'Termine la connexion Ollama dans Chrome ou Edge, puis ferme cette fenêtre. La vérification démarrera ensuite automatiquement.');
-      if (browser.current === 'closed') throw new Error('La connexion a été fermée. Rouvre le compte.');
-      browser.current = 'closed';
-      return browser.cookies;
-    },
-    async close() { browser.closed++; browser.current = 'closed'; },
-  };
-  return browser;
-}
 
 // --- Harnais -------------------------------------------------------------------
 
@@ -163,16 +58,11 @@ function ollamaBrowserDouble({ cookies = [], phase = 'login' } = {}) {
 // sur le contrat réel (validation, santé, stratégie), les lecteurs sont des
 // doubles reconfigurables via `services`, et `calls` trace l'ordre des effets.
 function harness() {
-  const providers = ['claude', 'antigravity', 'ollama'].map(id => ({
+  const providers = ['claude', 'antigravity'].map(id => ({
     id, name: id, active: true, subscriptionStatus: 'active', accountSession: null, snapshot: null, error: null, lastAttempt: null,
   }));
   const state = { providers, connectorHealth: {}, settings: { autoRefresh: true }, history: [] };
   const calls = [];
-  const windows = [];
-  const windowDefaults = {};
-  const BrowserWindow = windowFactory(windows, windowDefaults);
-  const mainWindow = { id: 'main' };
-  const sessions = { ollama: sessionDouble('ollama') };
   const busy = new Map();
   const disconnecting = new Set();
   const flags = { quitting: false, stateless: false };
@@ -181,8 +71,6 @@ function harness() {
     cliSubscription: async () => identity(),
     cliLogin: async () => identity(),
     antigravityRead: async () => antigravitySnapshotAt(Date.now()),
-    fetchOllamaCredits: async () => ollamaSnapshotAt(Date.now()),
-    openOllamaBrowser: async () => ollamaBrowserDouble(),
     syncOne: async () => {},
   };
   // Comme lib/claude-live-usage.cjs : un succès programme la prochaine lecture
@@ -225,19 +113,11 @@ function harness() {
     state.connectorHealth[p.id] = healthFailure(state.connectorHealth[p.id], { providerId: p.id, strategy: strategyFor(p), error });
     calls.push(['markHealthFailure', p.id, error.code || null]);
   }
-  let flows;
-  flows = createProviderFlows({
-    BrowserWindow,
-    secureAccountWindow: (window, origins) => { calls.push(['secure', window, origins]); },
-    ACCOUNT_ORIGINS,
-    OLLAMA_ORIGIN,
-    SETTINGS_URL,
+  const flows = createProviderFlows({
     dataDir: DATA_DIR,
     getState: () => (flags.stateless ? undefined : state),
-    getMainWindow: () => mainWindow,
     provider: id => { const p = providers.find(item => item.id === id); if (!p) throw new Error('Service inconnu.'); return p; },
-    isTracked,
-    isConnected: p => Boolean(p.accountSession),
+    isTracked: p => Boolean(p.active && p.subscriptionStatus === 'active'),
     disconnecting,
     busy,
     isQuitting: () => flags.quitting,
@@ -247,7 +127,6 @@ function harness() {
     record,
     markHealthSuccess,
     markHealthFailure,
-    showMain: () => { calls.push('showMain'); },
     syncOne: (id, options) => { calls.push(['syncOne', id, options]); return services.syncOne(id, options); },
     claudeReader,
     claudeCli: {
@@ -255,10 +134,6 @@ function harness() {
       login: () => { calls.push(['cli-login']); return services.cliLogin(); },
     },
     antigravityTransport: { fetchAntigravityQuota: () => { calls.push(['antigravity']); return services.antigravityRead(); } },
-    fetchOllamaCredits: (fetchImpl, at, options) => { calls.push(['fetchOllamaCredits', at, options]); return services.fetchOllamaCredits(fetchImpl, at, options); },
-    ollamaSession: () => sessions.ollama,
-    openOllamaBrowser: dir => { calls.push(['openOllamaBrowser', dir]); return services.openOllamaBrowser(dir); },
-    assumeOllamaFree,
   });
   const p = Object.fromEntries(providers.map(item => [item.id, item]));
   const labels = () => calls.map(call => (Array.isArray(call) ? call[0] : call));
@@ -266,7 +141,7 @@ function harness() {
   const count = label => labels().filter(item => item === label).length;
   const find = label => calls.find(call => Array.isArray(call) && call[0] === label);
   const all = label => calls.filter(call => Array.isArray(call) && call[0] === label);
-  return { flows, state, p, calls, labels, first, count, find, all, windows, windowDefaults, sessions, busy, disconnecting, flags, services, claudeReader, mainWindow };
+  return { flows, state, p, calls, labels, first, count, find, all, busy, disconnecting, flags, services, claudeReader };
 }
 
 const idle = { status: 'idle', message: '' };
@@ -277,7 +152,7 @@ function identity() { return { loggedIn: true, method: 'claude.ai', subscription
 
 test('la fabrique démarre à l’état idle et tolère l’absence d’isQuitting', async () => {
   const flows = createProviderFlows({ getState: () => undefined });
-  assert.deepEqual(flows.info(), { claude: idle, antigravity: idle, ollama: idle });
+  assert.deepEqual(flows.info(), { claude: idle, antigravity: idle });
   assert.deepEqual(flows.pending(), []);
   assert.doesNotThrow(() => flows.syncClaudeWhenDue());
   await flows.closeAll({ reset: true });
@@ -557,418 +432,3 @@ test('verifyAntigravity marque la santé en échec quand l’application est fer
   assert.equal(h.count('antigravity'), 2);
 });
 
-// --- Ollama ------------------------------------------------------------------
-
-test('openOllamaSystemAccount ouvre le navigateur système puis vérifie dès que la fenêtre est fermée', async t => {
-  const { advance } = clock(t);
-  const h = harness();
-  const browser = ollamaBrowserDouble({ cookies: [{ name: 'session', value: 'abc', domain: 'ollama.com' }] });
-  h.services.openOllamaBrowser = async () => browser;
-  const credits = ollamaSnapshotAt(T0);
-  h.services.fetchOllamaCredits = async () => credits;
-  assert.equal(await h.flows.openOllamaSystemAccount(), true);
-  assert.deepEqual(h.find('openOllamaBrowser'), ['openOllamaBrowser', DATA_DIR]);
-  assert.equal(h.flows.info().ollama.status, 'waiting');
-  assert.match(h.flows.info().ollama.message, /Chrome ou Edge/);
-  // Navigateur déjà en phase de connexion : pas de second lancement.
-  assert.equal(await h.flows.openOllamaSystemAccount(), true);
-  assert.equal(h.count('openOllamaBrowser'), 1);
-  await advance(750);
-  assert.equal(browser.reads, 0, 'rien tant que la fenêtre système est ouverte');
-  browser.current = 'verifying';
-  await advance(750);
-  assert.equal(browser.reads, 1);
-  assert.deepEqual(h.sessions.ollama.cookies.stored, browser.cookies, 'les cookies lus sont copiés dans la session isolée');
-  assert.equal(h.sessions.ollama.flushes, 2);
-  const fetch = h.find('fetchOllamaCredits');
-  assert.equal(fetch[1].toISOString(), new Date(T0 + 1500).toISOString());
-  assert.deepEqual(fetch[2], { assumeFree: false });
-  assert.ok(h.first('persist') < h.first('fetchOllamaCredits'), 'la session est enregistrée avant la première lecture');
-  assert.deepEqual(h.p.ollama.accountSession, { kind: 'ollama-credits' });
-  assert.equal(h.p.ollama.snapshot, credits);
-  assert.equal(h.p.ollama.lastAttempt, credits.updatedAt);
-  assert.equal(browser.closed, 1);
-  assert.equal(h.count('showMain'), 1);
-  assert.deepEqual(h.flows.info().ollama, { status: 'connected', message: 'Ollama connecté. Les crédits mensuels sont à jour.' });
-  assert.equal(h.state.connectorHealth.ollama.strategy, 'ollama-browser');
-  assert.equal(h.busy.size, 0);
-  await advance(3000);
-  assert.equal(browser.reads, 1, 'la détection s’arrête après la vérification');
-  assert.deepEqual(h.flows.pending(), []);
-});
-
-test('openOllamaSystemAccount : aucune session après la fermeture du navigateur efface la session et l’explique', async t => {
-  const { advance } = clock(t);
-  const h = harness();
-  h.p.ollama.accountSession = { kind: 'ollama-credits' };
-  const browser = ollamaBrowserDouble({ cookies: [] });
-  h.services.openOllamaBrowser = async () => browser;
-  await h.flows.openOllamaSystemAccount();
-  browser.current = 'verifying';
-  await advance(750);
-  assert.equal(browser.reads, 1);
-  assert.equal(browser.closed, 1);
-  assert.equal(h.p.ollama.accountSession, undefined);
-  assert.equal(h.count('fetchOllamaCredits'), 0);
-  assert.match(h.p.ollama.error, /En attente de ta connexion Ollama/);
-  assert.equal(h.state.connectorHealth.ollama.error.sourceCode, 'OLLAMA_SIGNIN');
-  assert.deepEqual(h.flows.info().ollama, { status: 'error', message: 'Aucune session Ollama détectée après la fermeture du navigateur. Réessaie et termine la connexion Google jusqu’au retour sur Ollama.' });
-  assert.equal(h.busy.size, 0);
-  assert.deepEqual(h.flows.pending(), []);
-  // Relance : le navigateur précédent est oublié, la détection repart.
-  const second = ollamaBrowserDouble({ cookies: [{ name: 'session', value: 'ok' }] });
-  h.services.openOllamaBrowser = async () => second;
-  await h.flows.openOllamaSystemAccount();
-  assert.equal(h.count('openOllamaBrowser'), 2);
-  assert.equal(h.flows.info().ollama.status, 'waiting');
-  // Chrome/Edge introuvable : erreur affichée, aucune promesse laissée en suspens.
-  await h.flows.cancelOllama();
-  h.services.openOllamaBrowser = async () => { throw new Error('Chrome ou Edge ne peut pas être démarré.'); };
-  await assert.rejects(h.flows.openOllamaSystemAccount(), /Chrome ou Edge/);
-  assert.deepEqual(h.flows.info().ollama, { status: 'error', message: 'Chrome ou Edge ne peut pas être démarré.' });
-  assert.deepEqual(h.flows.pending(), []);
-  h.disconnecting.add('ollama');
-  await assert.rejects(h.flows.openOllamaSystemAccount(), /Déconnexion en cours/);
-});
-
-test('openOllamaAccount ouvre la fenêtre e-mail isolée et vérifie dès l’arrivée sur les réglages', async t => {
-  const { advance } = clock(t);
-  const h = harness();
-  const credits = ollamaSnapshotAt(T0);
-  h.services.fetchOllamaCredits = async () => credits;
-  assert.equal(await h.flows.openOllamaAccount(), true);
-  const [window] = h.windows;
-  assert.equal(window.options.title, 'Connexion au compte Ollama');
-  assert.equal(window.options.webPreferences.partition, 'persist:ollama-account');
-  assert.equal(window.options.webPreferences.sandbox, true);
-  assert.equal(window.options.parent, h.mainWindow);
-  assert.deepEqual(h.find('secure'), ['secure', window, ACCOUNT_ORIGINS]);
-  assert.deepEqual(window.loaded, [SETTINGS_URL]);
-  const session = h.sessions.ollama;
-  assert.equal(session.lasmiumConfigured, true);
-  assert.equal(session.listeners.get('will-download').length, 1);
-  let granted = null;
-  session.permissionRequestHandler({}, 'notifications', value => { granted = value; });
-  assert.equal(granted, false);
-  assert.equal(session.permissionCheckHandler(), false);
-  assert.match(h.flows.info().ollama.message, /Connecte-toi sur Ollama\. Les crédits/);
-  assert.equal(await h.flows.openOllamaAccount(), true);
-  assert.equal(h.windows.length, 1);
-  assert.equal(window.shown, 1);
-  assert.equal(window.focused, 1);
-  // Pages de connexion ou URL illisible : aucune vérification avant le retour sur les réglages.
-  for (const url of [OLLAMA_ORIGIN + '/signin', OLLAMA_ORIGIN + '/auth/google', 'https://accounts.google.com/o/oauth2', '']) {
-    window.webContents.url = url;
-    await advance(1000);
-    assert.equal(h.count('fetchOllamaCredits'), 0, url || 'URL vide');
-  }
-  window.webContents.url = SETTINGS_URL;
-  await advance(1000);
-  assert.equal(h.count('fetchOllamaCredits'), 1);
-  assert.ok(h.first('persist') < h.first('fetchOllamaCredits'), 'la session est enregistrée avant la première lecture');
-  assert.deepEqual(h.p.ollama.accountSession, { kind: 'ollama-credits' });
-  assert.equal(h.p.ollama.snapshot, credits);
-  assert.equal(h.sessions.ollama.flushes, 1);
-  assert.equal(window.destroyed, true);
-  assert.equal(h.flows.info().ollama.status, 'connected');
-  assert.equal(h.count('showMain'), 1);
-  await advance(15000);
-  assert.equal(h.count('fetchOllamaCredits'), 1, 'la détection s’arrête avec la fenêtre');
-  assert.equal(session.listeners.get('will-download').length, 1);
-});
-
-test('openOllamaAccount : fermeture, site inaccessible, connexion attendue et erreurs transitoires', async t => {
-  const { advance } = clock(t);
-  const h = harness();
-  await h.flows.openOllamaAccount();
-  h.windows[0].close();
-  assert.deepEqual(h.flows.info().ollama, { status: 'idle', message: 'Fenêtre fermée. Rouvre le compte pour reprendre la connexion.' });
-  h.windowDefaults.loadError = new Error('net::ERR_INTERNET_DISCONNECTED');
-  await assert.rejects(h.flows.openOllamaAccount(), { message: 'Le site Ollama ne peut pas être ouvert. Vérifie ta connexion Internet.' });
-  assert.deepEqual(h.flows.info().ollama, { status: 'error', message: 'Le site Ollama ne peut pas être ouvert. Vérifie ta connexion Internet.' });
-  h.windows[1].close();
-  delete h.windowDefaults.loadError;
-  // Détection automatique sur une session encore anonyme : attente, session effacée, fenêtre conservée.
-  h.p.ollama.accountSession = { kind: 'ollama-credits' };
-  h.services.fetchOllamaCredits = async () => { throw coded('OLLAMA_SIGNIN', 'Session Ollama expirée.'); };
-  await h.flows.openOllamaAccount();
-  const window = h.windows[2];
-  window.webContents.url = SETTINGS_URL;
-  await advance(1000);
-  assert.equal(h.count('fetchOllamaCredits'), 1);
-  assert.equal(h.p.ollama.accountSession, undefined);
-  assert.equal(h.p.ollama.error, 'Session Ollama expirée.');
-  assert.deepEqual(h.flows.info().ollama, { status: 'waiting', message: 'En attente de ta connexion sur le site officiel Ollama.' });
-  assert.equal(window.destroyed, false);
-  await advance(14000);
-  assert.equal(h.count('fetchOllamaCredits'), 1, 'les tentatives automatiques sont espacées de 15 s');
-  // Action manuelle : la même erreur devient visible avec son code.
-  await assert.rejects(h.flows.verifyOllamaAccount(), { code: 'OLLAMA_SIGNIN' });
-  assert.equal(h.count('fetchOllamaCredits'), 2);
-  assert.deepEqual(h.flows.info().ollama, { status: 'error', message: 'Session Ollama expirée.', errorCode: 'OLLAMA_SIGNIN' });
-  // Erreur transitoire : session et dernier relevé conservés, fenêtre toujours ouverte.
-  const previous = ollamaSnapshotAt(T0 - 5 * MINUTE);
-  h.p.ollama.accountSession = { kind: 'ollama-credits' };
-  h.p.ollama.snapshot = previous;
-  for (const code of ['OLLAMA_RATE_LIMIT', 'OLLAMA_TRANSIENT']) {
-    h.services.fetchOllamaCredits = async () => { throw coded(code, `Lecture Ollama impossible (${code}).`); };
-    await assert.rejects(h.flows.verifyOllamaAccount(), { code });
-    assert.deepEqual(h.p.ollama.accountSession, { kind: 'ollama-credits' }, code);
-    assert.equal(h.p.ollama.snapshot, previous, code);
-    assert.equal(h.p.ollama.error, `Lecture Ollama impossible (${code}).`, code);
-    assert.equal(h.state.connectorHealth.ollama.error.sourceCode, code);
-    assert.deepEqual(h.flows.info().ollama, { status: 'error', message: `Lecture Ollama impossible (${code}).`, errorCode: code }, code);
-    assert.equal(window.destroyed, false, code);
-    assert.equal(h.busy.size, 0, code);
-  }
-  assert.equal(h.state.connectorHealth.ollama.failures, 4);
-});
-
-test('verifyOllamaAccount enregistre la session avant la première lecture et décrit un forfait Free sans détail', async t => {
-  const { flush } = clock(t);
-  const h = harness();
-  const free = ollamaSnapshotAt(T0, { planTier: 'free', balances: [], quotaRemaining: null, usageCredits: { currency: 'USD', remaining: 1.05 } });
-  h.services.fetchOllamaCredits = async () => free;
-  const result = await h.flows.verifyOllamaAccount();
-  assert.ok(h.first('persist') < h.first('fetchOllamaCredits'));
-  assert.deepEqual(h.find('fetchOllamaCredits')[2], { assumeFree: false });
-  assert.deepEqual(h.p.ollama.accountSession, { kind: 'ollama-credits' });
-  assert.equal(h.p.ollama.snapshot, free);
-  assert.equal(result.connections.ollama.message, 'Session Ollama active. Réserve supplémentaire à jour. Le site ne fournit pas le détail de la limite Free ; aucun montant mensuel n’est estimé.');
-  assert.equal(h.count('showMain'), 1);
-  assert.equal(h.count('persist'), 2);
-  // Free déjà vérifié : la lecture suivante assume le Free ; sans réserve, le message reste honnête.
-  h.services.fetchOllamaCredits = async () => ({ ...free, usageCredits: null });
-  await h.flows.verifyOllamaAccount();
-  assert.deepEqual(h.all('fetchOllamaCredits')[1][2], { assumeFree: true });
-  assert.equal(h.flows.info().ollama.message, 'Session Ollama active. Le site ne fournit pas le détail de la limite Free ; aucun montant mensuel n’est estimé.');
-  assert.equal(h.count('persist'), 3, 'la session inchangée n’est plus persistée avant la lecture');
-  // Fournisseur occupé, déconnexion, fermeture.
-  h.busy.set('ollama', Promise.resolve());
-  await assert.rejects(h.flows.verifyOllamaAccount(), /synchronisation Ollama est déjà en cours/);
-  h.busy.delete('ollama');
-  h.disconnecting.add('ollama');
-  await assert.rejects(h.flows.verifyOllamaAccount(), /Déconnexion en cours/);
-  h.disconnecting.delete('ollama');
-  h.flags.quitting = true;
-  await assert.rejects(h.flows.verifyOllamaAccount(), /Déconnexion en cours/);
-  h.flags.quitting = false;
-  assert.equal(h.count('fetchOllamaCredits'), 2);
-  // Vérification partagée entre deux appels concurrents.
-  const gate = deferred();
-  h.services.fetchOllamaCredits = () => gate.promise;
-  const first = h.flows.verifyOllamaAccount();
-  await flush();
-  assert.equal(h.busy.has('ollama'), true);
-  const second = h.flows.verifyOllamaAccount();
-  await flush();
-  assert.equal(h.count('fetchOllamaCredits'), 3);
-  assert.equal(h.flows.pending().length, 1);
-  gate.resolve(free);
-  const results = await Promise.all([first, second]);
-  assert.equal(results[1].connections.ollama.status, 'connected');
-  assert.equal(h.busy.size, 0);
-  assert.deepEqual(h.flows.pending(), []);
-});
-
-test('verifyOllamaAccount pendant la connexion système attend sans effacer la session, puis une erreur transitoire garde le navigateur', async t => {
-  clock(t);
-  const h = harness();
-  const browser = ollamaBrowserDouble({ cookies: [{ name: 'session', value: 'ok' }] });
-  h.services.openOllamaBrowser = async () => browser;
-  h.p.ollama.accountSession = { kind: 'ollama-credits' };
-  await h.flows.openOllamaSystemAccount();
-  await assert.rejects(h.flows.verifyOllamaAccount(), { code: 'OLLAMA_LOGIN_PENDING' });
-  assert.deepEqual(h.p.ollama.accountSession, { kind: 'ollama-credits' });
-  assert.equal(h.flows.info().ollama.status, 'waiting');
-  assert.match(h.flows.info().ollama.message, /Termine la connexion Ollama/);
-  assert.equal(browser.closed, 0);
-  assert.equal(h.count('fetchOllamaCredits'), 0);
-  assert.equal(h.count('persist'), 0);
-  // Cookies lus mais lecture transitoire : la session reste, le navigateur (déjà fermé côté utilisateur) est remplacé à la relance.
-  browser.current = 'verifying';
-  h.services.fetchOllamaCredits = async () => { throw coded('OLLAMA_TRANSIENT', 'Connexion à Ollama impossible.'); };
-  await assert.rejects(h.flows.verifyOllamaAccount(), { code: 'OLLAMA_TRANSIENT' });
-  assert.deepEqual(h.sessions.ollama.cookies.stored, browser.cookies);
-  assert.deepEqual(h.p.ollama.accountSession, { kind: 'ollama-credits' });
-  assert.deepEqual(h.flows.info().ollama, { status: 'error', message: 'Connexion à Ollama impossible.', errorCode: 'OLLAMA_TRANSIENT' });
-  assert.equal(browser.current, 'closed');
-  assert.equal(browser.closed, 0);
-  const replacement = ollamaBrowserDouble();
-  h.services.openOllamaBrowser = async () => replacement;
-  await h.flows.openOllamaSystemAccount();
-  assert.equal(browser.closed, 1, 'le navigateur précédent est fermé avant la relance');
-  assert.equal(h.count('openOllamaBrowser'), 2);
-  assert.equal(h.flows.info().ollama.status, 'waiting');
-});
-
-test('openOllamaEmailAccount ferme le navigateur système avant d’ouvrir la fenêtre e-mail, et inversement', async t => {
-  const { advance } = clock(t);
-  const h = harness();
-  const browser = ollamaBrowserDouble();
-  h.services.openOllamaBrowser = async () => browser;
-  await h.flows.openOllamaSystemAccount();
-  assert.equal(await h.flows.openOllamaEmailAccount(), true);
-  assert.equal(browser.closed, 1);
-  assert.equal(h.windows.length, 1);
-  assert.equal(h.windows[0].options.webPreferences.partition, 'persist:ollama-account');
-  assert.match(h.flows.info().ollama.message, /Connecte-toi sur Ollama\. Les crédits/);
-  // Seule la fenêtre déclenche désormais une vérification.
-  browser.current = 'verifying';
-  h.windows[0].webContents.url = OLLAMA_ORIGIN + '/signin';
-  await advance(3000);
-  assert.equal(browser.reads, 0);
-  assert.equal(h.count('fetchOllamaCredits'), 0);
-  // Retour au navigateur système : la fenêtre e-mail est fermée et sa détection arrêtée.
-  const second = ollamaBrowserDouble();
-  h.services.openOllamaBrowser = async () => second;
-  await h.flows.openOllamaSystemAccount();
-  assert.equal(h.windows[0].destroyed, true);
-  assert.equal(h.flows.info().ollama.status, 'waiting');
-  assert.match(h.flows.info().ollama.message, /Chrome ou Edge/);
-  // Sans navigateur ouvert, l'appel se réduit à openOllamaAccount.
-  await h.flows.cancelOllama();
-  assert.equal(await h.flows.openOllamaEmailAccount(), true);
-  assert.equal(h.windows.length, 2);
-  assert.equal(second.closed, 1);
-});
-
-// --- Annulations et fermeture --------------------------------------------------
-
-test('cancelOllama, cancelClaude et cancelAntigravity ferment, annulent et remettent l’état à idle', async t => {
-  const { advance, flush } = clock(t);
-  const h = harness();
-  // Ollama : navigateur système fermé et détection arrêtée.
-  const browser = ollamaBrowserDouble({ cookies: [{ name: 'session', value: 'ok' }] });
-  h.services.openOllamaBrowser = async () => browser;
-  await h.flows.openOllamaSystemAccount();
-  await h.flows.cancelOllama();
-  assert.equal(browser.closed, 1);
-  assert.deepEqual(h.flows.info().ollama, idle);
-  browser.current = 'verifying';
-  await advance(3000);
-  assert.equal(browser.reads, 0);
-  // Ollama : fenêtre e-mail fermée et détection arrêtée.
-  await h.flows.openOllamaAccount();
-  const ollamaWindow = h.windows[0];
-  ollamaWindow.webContents.url = SETTINGS_URL;
-  await h.flows.cancelOllama();
-  assert.equal(ollamaWindow.destroyed, true);
-  assert.deepEqual(h.flows.info().ollama, idle);
-  await advance(3000);
-  assert.equal(h.count('fetchOllamaCredits'), 0);
-  // Claude et Antigravity : le travail en cours est attendu (même en échec) avant la remise à zéro.
-  const claudeGate = deferred();
-  h.services.claudeRead = () => claudeGate.promise;
-  const claudeWork = h.flows.verifyClaude();
-  const antigravityGate = deferred();
-  h.services.antigravityRead = () => antigravityGate.promise;
-  const antigravityWork = h.flows.verifyAntigravity();
-  const settled = Promise.allSettled([claudeWork, antigravityWork]);
-  await flush();
-  assert.equal(h.flows.pending().length, 2);
-  let cancelled = false;
-  const cancelling = Promise.all([h.flows.cancelClaude(), h.flows.cancelAntigravity()]).then(() => { cancelled = true; });
-  await flush();
-  assert.equal(cancelled, false, 'les annulations attendent la fin du travail');
-  claudeGate.reject(coded('network', 'Lecture impossible.'));
-  antigravityGate.reject(coded('ANTIGRAVITY_NOT_RUNNING', 'Antigravity 2.0 est introuvable sur ce PC.'));
-  const outcomes = await settled;
-  assert.deepEqual(outcomes.map(item => item.status), ['rejected', 'rejected']);
-  await cancelling;
-  assert.deepEqual(h.flows.info().claude, idle);
-  assert.deepEqual(h.flows.info().antigravity, idle);
-  assert.deepEqual(h.flows.pending(), []);
-  // Sans travail en cours, les annulations sont immédiates.
-  await h.flows.cancelClaude();
-  await h.flows.cancelAntigravity();
-  await h.flows.cancelOllama();
-  assert.deepEqual(h.flows.info(), { claude: idle, antigravity: idle, ollama: idle });
-});
-
-test('pending et closeAll attendent les travaux, ferment fenêtres et navigateur, annulent les timers et réinitialisent sur demande', async t => {
-  const { advance, flush } = clock(t);
-  const h = harness();
-  const browser = ollamaBrowserDouble();
-  h.services.openOllamaBrowser = async () => browser;
-  await h.flows.openOllamaSystemAccount();
-  const claudeGate = deferred();
-  h.services.claudeRead = () => claudeGate.promise;
-  const antigravityGate = deferred();
-  h.services.antigravityRead = () => antigravityGate.promise;
-  const claudeWork = h.flows.verifyClaude();
-  const antigravityWork = h.flows.verifyAntigravity().catch(error => error);
-  await flush();
-  assert.equal(h.flows.pending().length, 2, 'lectures Claude et Antigravity en cours');
-  let closed = false;
-  const closing = h.flows.closeAll().then(() => { closed = true; });
-  await flush();
-  assert.equal(closed, false, 'closeAll attend les travaux en cours');
-  antigravityGate.reject(coded('ANTIGRAVITY_NOT_RUNNING', 'Antigravity 2.0 est introuvable sur ce PC.'));
-  claudeGate.resolve(claudeSnapshotAt(T0 + 1000));
-  await closing;
-  await claudeWork;
-  await antigravityWork;
-  assert.equal(browser.closed, 1, 'le navigateur système est fermé');
-  assert.equal(h.flows.info().claude.status, 'connected', 'sans reset, les états sont conservés');
-  assert.equal(h.flows.info().antigravity.status, 'error');
-  assert.deepEqual(h.flows.pending(), []);
-  browser.current = 'verifying';
-  await advance(5000);
-  assert.equal(browser.reads, 0, 'les timers sont annulés');
-  await h.flows.closeAll({ reset: true });
-  assert.deepEqual(h.flows.info(), { claude: idle, antigravity: idle, ollama: idle });
-  // closeWindows tolère une fenêtre qui refuse de se fermer et oublie sa référence.
-  await h.flows.openOllamaAccount();
-  const stubborn = h.windows[0];
-  stubborn.close = () => { throw new Error('déjà détruite'); };
-  await h.flows.closeAll();
-  assert.equal(stubborn.destroyed, false);
-  await h.flows.openOllamaAccount();
-  assert.equal(h.windows.length, 2);
-});
-
-// Un lancement de navigateur système réarme sa détection (750 ms) après son
-// propre await. Une annulation qui nettoie le timer avant d'attendre ce
-// lancement laisse donc un timer armé ; dès que la fenêtre e-mail remplace la
-// référence (openOllamaAccount), il devient orphelin et interroge tout
-// navigateur système ouvert ensuite en plus de sa propre détection.
-async function phantomDetectionProbe(t, trigger) {
-  const { advance, flush } = clock(t);
-  const h = harness();
-  const gate = deferred();
-  const first = ollamaBrowserDouble();
-  h.services.openOllamaBrowser = () => gate.promise;
-  const opening = h.flows.openOllamaSystemAccount();
-  await flush();
-  const duplicate = h.flows.openOllamaSystemAccount();
-  await flush();
-  assert.equal(h.count('openOllamaBrowser'), 1, 'un lancement en cours est partagé');
-  const action = trigger(h);
-  await flush();
-  gate.resolve(first);
-  await Promise.all([opening, duplicate, action]);
-  assert.equal(first.closed, 1, 'le navigateur lancé pendant l’action est fermé');
-  assert.equal(await h.flows.openOllamaAccount(), true);
-  assert.equal(h.windows.length, 1);
-  await h.flows.cancelOllama();
-  assert.equal(h.windows[0].destroyed, true);
-  const next = ollamaBrowserDouble();
-  h.services.openOllamaBrowser = async () => next;
-  assert.equal(await h.flows.openOllamaSystemAccount(), true);
-  await advance(3000);
-  assert.equal(next.phaseCalls, 4, 'seule la détection du nouveau navigateur l’interroge (4 × 750 ms)');
-  return h;
-}
-
-test('cancelOllama pendant le lancement du navigateur n’abandonne aucun timer de détection', async t => {
-  await phantomDetectionProbe(t, h => h.flows.cancelOllama());
-});
-
-test('openOllamaEmailAccount pendant le lancement du navigateur n’abandonne aucun timer de détection', async t => {
-  await phantomDetectionProbe(t, h => h.flows.openOllamaEmailAccount());
-});
-
-test('closeAll pendant le lancement du navigateur n’abandonne aucun timer de détection', async t => {
-  await phantomDetectionProbe(t, h => h.flows.closeAll());
-});

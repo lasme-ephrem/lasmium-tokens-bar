@@ -544,3 +544,56 @@ test('Ouvrir la connexion pendant une file interactive ne bloque pas et n’ouvr
     assert.equal(opens.filter(entry => entry.headless === false).length, 1);
   } finally { await controller.closeAll(); }
 });
+
+// 0.6.22 : trois portails à compte rejoignent l'app. Chaque lecteur ne retient
+// que des pourcentages explicites (libellé de fenêtre, valeur, sens) et laisse
+// la fenêtre vide plutôt que d'inventer un quota à partir d'un montant.
+test('OpenCode Go reads rolling, weekly and monthly windows from the Go portal', () => {
+  assert.equal(accounts['opencode-go'].url, 'https://opencode.ai/console/go#limits');
+  const snapshot = parseAccountUsage('opencode-go', inspect('opencode-go',
+    'Limits\nRolling\n45 % used\nResets 2026-10-07T12:00:00Z\nWeekly\n20 % used\nResets 2026-10-14T00:00:00Z\nMonthly\n70 % used\nResets 2026-11-01T00:00:00Z'));
+  assert.deepEqual(snapshot.quotaWindows.map(w => [w.label, w.remaining]), [['5 heures', 55], ['Semaine', 80], ['Mois', 30]]);
+  assert.equal(snapshot.quotaRemaining, 30);
+  assert.equal(snapshot.quotaWindows[2].resetAt, '2026-11-01T00:00:00.000Z');
+  assert.match(snapshot.quotaLabel, /OpenCode Go/);
+  // Prix ou statistiques sans pourcentage explicite : aucun quota inventé.
+  assert.deepEqual(inspect('opencode-go', 'Limits\nMonthly\n$15 limit\n$1.50 used').windows, []);
+  // Hors du portail Go (autre page ou session absente) : reconnexion demandée.
+  assert.equal(inspect('opencode-go', 'Rolling\n45 % used', { conversation: true }).authenticated, false);
+  assert.equal(inspect('opencode-go', 'Rolling\n45 % used', { login: true }).authenticated, false);
+});
+
+test('GitHub Copilot reports the monthly premium request percentage', () => {
+  assert.equal(accounts.copilot.url, 'https://github.com/settings/copilot');
+  const snapshot = parseAccountUsage('copilot', inspect('copilot',
+    'Copilot\nUsage\nPremium requests\n23% used\nResets 2026-10-07T12:00:00Z'));
+  assert.deepEqual(snapshot.quotaWindows.map(w => [w.label, w.remaining]), [['Mois', 77]]);
+  assert.equal(snapshot.quotaRemaining, 77);
+  assert.equal(snapshot.resetAt, '2026-10-07T12:00:00.000Z');
+  // Crédits IA : même lecture mensuelle, jamais un montant de facturation.
+  const credits = parseAccountUsage('copilot', inspect('copilot', 'Copilot\nAI credits\n8 % remaining'));
+  assert.deepEqual(credits.quotaWindows.map(w => [w.label, w.remaining]), [['Mois', 8]]);
+  assert.deepEqual(inspect('copilot', 'Copilot\nPremium requests\n$12.40 used\nMetered usage').windows, []);
+  assert.equal(inspect('copilot', 'Premium requests\n23% used', { conversation: true }).authenticated, false);
+});
+
+test('Mistral Vibe reads the included Vibe usage of the month', () => {
+  assert.equal(accounts['mistral-vibe'].url, 'https://admin.mistral.ai/subscription');
+  const snapshot = parseAccountUsage('mistral-vibe', inspect('mistral-vibe',
+    'Subscription\nVibe usage\n18 % used\nReset 2026-11-01T00:00:00Z\nAPI usage\n$4.20'));
+  assert.deepEqual(snapshot.quotaWindows.map(w => [w.label, w.remaining]), [['Mois', 82]]);
+  assert.equal(snapshot.quotaRemaining, 82);
+  assert.equal(snapshot.resetAt, '2026-11-01T00:00:00.000Z');
+  // Un montant sans pourcentage n'est jamais converti en quota.
+  assert.deepEqual(inspect('mistral-vibe', 'Subscription\nVibe usage\n$12 of $25.50').windows, []);
+  assert.equal(inspect('mistral-vibe', 'Vibe usage\n18 % used', { conversation: true }).authenticated, false);
+});
+
+test('the three account portals never read a percentage from another provider page', () => {
+  const text = 'Rolling\n45 % used\nWeekly\n20 % used\nMonthly\n70 % used\nPremium requests\n23% used\nVibe usage\n18 % used';
+  for (const id of ['opencode-go', 'copilot', 'mistral-vibe']) {
+    for (const options of [{ foreign: true }, { conversation: true }]) {
+      assert.equal(inspect(id, text, options).authenticated, false, `${id} ${JSON.stringify(options)}`);
+    }
+  }
+});
