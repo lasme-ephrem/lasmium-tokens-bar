@@ -1,7 +1,8 @@
 # Validation 0.6.22
 
 Date : 5 décembre 2026
-Version : 0.6.22 (préparation ; commit et artefacts à consigner à la publication)
+Commit : `c42e5a0` — tag `v0.6.22`
+Release : https://github.com/lasme-ephrem/lasmium-tokens-bar/releases/tag/v0.6.22
 
 Version **abonnements** : retrait d'Ollama, ajout d'OpenCode Go, GitHub Copilot
 et Mistral Vibe.
@@ -39,6 +40,26 @@ Go, GitHub Copilot et Mistral Vibe, chacun lu sur son portail officiel.
   Copilot (« Premium requests 23% used », « AI credits 8 % remaining »),
   Mistral Vibe (« Vibe usage 18 % used ») ; un montant en dollars ou une page
   d'un autre fournisseur ne produit aucun quota ; origine et page vérifiées.
+- Workflow Release du tag `v0.6.22` : **succès** (build Windows et brouillon) ;
+  CI du commit `c42e5a0` : **succès**.
+
+## Artefacts publiés
+
+| Fichier | SHA-256 |
+| --- | --- |
+| `LasmiumTokensHub-0.6.22-win32-x64.zip` | `2d802bcc4d33e17dac066eb7fd79f6febc84ed9c30e32ef69a54c38e69fe36eb` |
+| `LasmiumTokensHub-Setup-0.6.22.exe` | `63f67241f76bbfd1d7fe245fe8a3f2ecfa50c6b00913ebc93d6af6fc4db161da` |
+
+- Le secret `LASMIUM_UPDATER_PRIVATE_KEY` n'étant pas défini sur le dépôt, la
+  CI a produit le brouillon sans `latest.json` ; le manifeste a été signé
+  localement avec la clé Ed25519 (`npm run updater:sign`) sur le ZIP réel de la
+  release, puis joint, et la release a été publiée.
+- `latest.json` public : HTTP 200 sur
+  `releases/latest/download/latest.json`, version 0.6.22, taille
+  159 387 306 octets, SHA-256 `2d802bcc…`, signature vérifiée avec
+  `lib/updater-public.pem` pour un client 0.6.21.
+- ZIP accessible (HTTP 200) ; `SHA256SUMS-0.6.22.txt` concorde avec
+  l'empreinte calculée localement.
 
 ## Limites connues
 
