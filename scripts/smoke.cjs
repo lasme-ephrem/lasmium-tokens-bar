@@ -961,18 +961,33 @@ const fontBytes = await fs.readFile(fontFile);
   const readings = await desktop.evaluate(async ({ BrowserWindow, session }) => {
     const { accounts, inspectSubscriptionPage } = process.mainModule.require('./lib/subscription-accounts.cjs');
     const isolated = session.fromPartition('subscription-dom-test');
-    isolated.protocol.handle('https', () => new Response('<main><section role="dialog"><h2>Usage</h2><h3>5 hour usage limit</h3><p>80% remaining</p><h3>Weekly usage limit</h3><p>35% used</p></section></main>', { headers: { 'content-type': 'text/html' } }));
+    // Chaque portail a son format : pourcentage (Grok, Z.ai), compteur de
+    // crédits (Copilot) ou montants en euros (Mistral Vibe).
+    const generic = '<main><section role="dialog"><h2>Usage</h2><h3>5 hour usage limit</h3><p>80% remaining</p><h3>Weekly usage limit</h3><p>35% used</p></section></main>';
+    const copilot = '<main><h2>Usage</h2><p>Included usage</p><p>1,392 / 20,000 AI credits</p></main>';
+    const mistral = '<main><h1>Abonnement</h1><p>Usage de Vibe inclus</p><p>0,09 €</p><p>255 €</p></main>';
+    isolated.protocol.handle('https', request => {
+      const host = new URL(request.url).hostname;
+      const body = host === 'github.com' ? copilot : host === 'admin.mistral.ai' ? mistral : generic;
+      // Charset explicite : sans lui, Chromium peut décoder l'euro en Windows-1252.
+      return new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    });
     const w = new BrowserWindow({ show: false, webPreferences: { session: isolated, sandbox: true, contextIsolation: true, nodeIntegration: false } });
     try {
       const output = [];
       for (const [id, config] of Object.entries(accounts).filter(([id]) => !['openai', 'claude'].includes(id))) {
         await w.loadURL(config.url);
-        output.push(await w.webContents.executeJavaScript('(' + inspectSubscriptionPage.toString() + ')(' + JSON.stringify(id) + ',' + JSON.stringify(config.origin) + ')'));
+        output.push({ id, result: await w.webContents.executeJavaScript('(' + inspectSubscriptionPage.toString() + ')(' + JSON.stringify(id) + ',' + JSON.stringify(config.origin) + ')') });
       }
       return output;
     } finally { w.destroy(); }
   });
-  for (const result of readings) { assert.equal(result.authenticated, true); assert.equal(result.windows.length, 2); assert.equal(result.windows[1].remaining, 65); }
+  for (const { id, result } of readings) {
+    assert.equal(result.authenticated, true, id);
+    if (id === 'copilot') assert.deepEqual(result.windows.map(window => [window.label, window.remaining]), [['Mois', 93.04]]);
+    else if (id === 'mistral-vibe') assert.deepEqual(result.windows.map(window => [window.label, window.remaining]), [['Mois', 99.96]]);
+    else { assert.equal(result.windows.length, 2, id); assert.equal(result.windows[1].remaining, 65, id); }
+  }
   const claudeReading = await desktop.evaluate(async ({ BrowserWindow, session }) => {
     const { inspectSubscriptionPage } = process.mainModule.require('./lib/subscription-accounts.cjs');
     const isolated = session.fromPartition('claude-usage-dom-test');

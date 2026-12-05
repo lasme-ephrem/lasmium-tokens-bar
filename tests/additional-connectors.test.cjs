@@ -65,3 +65,49 @@ test('Additional connectors send only fixed read-only authenticated requests and
   assert.equal(connectionInfo('toString'), null);
   assert.equal(connectionInfo('ollama'), null, 'Ollama n’est plus un connecteur (retiré en 0.6.22)');
 });
+
+// 0.6.23 : OpenCode Go n'expose sa consommation réelle que par l'endpoint
+// officiel, avec une clé Go (`usage.rolling|weekly|monthly` en pourcentage
+// consommé). La page Go de la console ne publie que des estimations.
+test('OpenCode Go converts the rolling, weekly and monthly usage percentages', () => {
+  const body = { usage: {
+    rolling: { status: 'ok', percent: 30, resetsAt: '2026-11-21T15:00:00.000Z' },
+    weekly: { status: 'rate-limited', percent: 100, resetsAt: '2026-11-23T00:00:00.000Z' },
+    monthly: { status: 'ok', percent: 50, resetsAt: '2026-12-01T00:00:00.000Z' },
+  } };
+  const result = parseResponse('opencode-go', body);
+  assert.deepEqual(result.quotaWindows.map(w => [w.label, w.remaining]), [['5 heures', 70], ['Semaine', 0], ['Mois', 50]]);
+  assert.equal(result.quotaRemaining, 0, 'la fenêtre la plus contrainte commande la carte');
+  assert.equal(result.resetAt, '2026-11-23T00:00:00.000Z');
+  assert.match(result.quotaLabel, /OpenCode Go · Semaine/);
+  assert.deepEqual(result.balances, []);
+});
+
+test('OpenCode Go rejects missing, malformed or out-of-range counters', () => {
+  for (const body of [
+    {}, { usage: null }, { usage: [] }, { usage: { rolling: '30' } },
+    { usage: { rolling: { percent: 101 } } }, { usage: { rolling: { percent: -1 } } },
+    { usage: { rolling: { percent: 12, resetsAt: '2026-11-21T15:00:00' } } },
+  ]) {
+    assert.throws(() => parseResponse('opencode-go', body), /OpenCode Go/);
+  }
+  // Une fenêtre absente n'est jamais inventée ; les autres restent lisibles.
+  const partial = parseResponse('opencode-go', { usage: { weekly: { percent: 25, resetsAt: '2026-11-23T00:00:00.000Z' } } });
+  assert.deepEqual(partial.quotaWindows.map(w => w.label), ['Semaine']);
+  assert.equal(partial.quotaRemaining, 75);
+});
+
+test('OpenCode Go uses the fixed usage endpoint with the Go API key', async () => {
+  const result = await fetchUsage('opencode-go', ' go-test-key ', async (url, options) => {
+    assert.equal(url, 'https://opencode.ai/inference/go/v1/usage');
+    assert.equal(options.method, 'GET');
+    assert.equal(options.headers.Authorization, 'Bearer go-test-key');
+    assert.equal(options.redirect, 'error');
+    return { ok: true, json: async () => ({ usage: { monthly: { percent: 10, resetsAt: '2026-12-01T00:00:00.000Z' } } }) };
+  });
+  assert.equal(result.quotaRemaining, 90);
+  const info = connectionInfo('opencode-go');
+  assert.equal(info.mode, undefined, 'comme les autres accès API, pas de mode compte');
+  assert.equal(info.keyLabel, 'Clé API OpenCode Go');
+  assert.equal(info.endpoint, undefined, 'l’endpoint n’est jamais exposé au renderer');
+});

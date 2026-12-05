@@ -2,6 +2,8 @@
 
 Application desktop Windows pour suivre les abonnements, quotas et crédits de **onze fournisseurs d’IA**. Un tableau de bord et un widget dans la zone de notification regroupent les abonnements et les API avec leurs ressources restantes et leurs dates de réinitialisation.
 
+**Version 0.6.23 — 5 décembre 2026 :** version **corrective** : GitHub Copilot et Mistral Vibe lisent leur compteur mensuel réel (crédits IA, allocation Vibe), OpenCode Go passe à une clé API (seule source de pourcentages réels), et la course « fenêtre fermée » après connexion est corrigée. Détails dans [CHANGELOG.md](CHANGELOG.md).
+
 **Version 0.6.22 — 5 décembre 2026 :** **abonnements** : Ollama est retiré (fiche, historique, session et profil effacés au démarrage après une sauvegarde) ; **OpenCode Go**, **GitHub Copilot** et **Mistral Vibe** rejoignent les abonnements (onze fournisseurs). Détails dans [CHANGELOG.md](CHANGELOG.md).
 
 **Version 0.6.21 — 24 novembre 2026 :** version **corrective** : les cartes API n'affichent plus le solde en dollars comme un pourcentage. Détails dans [CHANGELOG.md](CHANGELOG.md).
@@ -37,6 +39,13 @@ Application desktop Windows pour suivre les abonnements, quotas et crédits de *
 **Version 0.6.6 — 5 novembre 2026 :** version **Qualité** : correction d'un timer orphelin du navigateur de connexion Ollama, URL de mise à jour vers le dépôt renommé, CI fusionnée et workflow de release automatisé, ESLint, 352 tests, renderer découpé. Toutes les fonctionnalités 0.6.5 sont conservées ; détails dans [CHANGELOG.md](CHANGELOG.md).
 
 **Version 0.6.5 — 4 novembre 2026 :** **mise à jour automatique signée** du portable, vérifiée par manifeste Ed25519 et SHA-256, avec remplacement après fermeture et conservation stricte de `data/` ; **canary live** prêt à recevoir des clés de test locales. Toutes les fonctionnalités 0.5.0 sont conservées. Détails dans [CHANGELOG.md](CHANGELOG.md), [updates.md](docs/updates.md), la [matrice fournisseurs](docs/provider-matrix.md) et le [runbook](docs/runbook-connectors.md).
+
+## Maintenance 0.6.23
+
+- **Copilot / Mistral Vibe** : compteurs mensuels convertis en pourcentage (crédits IA, euros d'allocation Vibe), dates de remise à zéro non inventées ; lecteurs validés sur les pages réelles.
+- **OpenCode Go** : connecteur à clé API (`/inference/go/v1/usage`), fenêtres 5 heures / semaine / mois ; migration `convertOpenCodeAccount` ; la console ne publiait que des estimations.
+- **Navigateur** : attente bornée de la libération du profil (`lockfile`) avant lecture, après fermeture de Chrome/Edge.
+- **Qualité** : 345 tests, lint sans erreur.
 
 ## Maintenance 0.6.22
 
@@ -228,7 +237,7 @@ Les pourcentages indiquent les **quotas restants**. Une valeur absente reste inc
 | xAI Grok | Compte dans Chrome ou Edge dédié | Quota hebdomadaire du dashboard ; ancien panneau Usage compatible |
 | Antigravity | Antigravity App ouvert et connecté à Google | Gemini et Claude/GPT : semaine + 5 h ; **Gemini 4 Argon : semaine** |
 | Z.ai | Compte Token Plan dans Chrome ou Edge dédié | Semaine et 5 h |
-| OpenCode Go | Compte dans Chrome ou Edge dédié | Limites 5 h, semaine (lundi 00:00 UTC) et mois de la console Go |
+| OpenCode Go | Clé API Go (console OpenCode) | Limites 5 h, semaine et mois, en pourcentage officiel |
 | GitHub Copilot | Compte GitHub dans Chrome ou Edge dédié | Requêtes premium (ou crédits IA) du mois ; remise à zéro le 1er à 00:00 UTC |
 | Mistral Vibe | Compte dans Chrome ou Edge dédié (admin Mistral) | Usage Vibe inclus du mois et usage estimé |
 | OpenRouter | Clé de gestion (Management key) | Crédits achetés, consommés et restants |
@@ -397,7 +406,7 @@ L’exécutable et l’installeur **ne sont pas signés** (aucun certificat Auth
 - `scripts/` et `tests/` : fabrication, diagnostic, maintenance et validation.
 - [Architecture, IPC et modèles de données](docs/architecture.md)
 - [Maintenance et procédures de validation](docs/maintenance.md)
-- [Validation de la version 0.6.22](docs/validation-0.6.22.md) · [validation 0.6.21](docs/validation-0.6.21.md) · [validation 0.6.20](docs/validation-0.6.20.md) · [validation 0.6.19](docs/validation-0.6.19.md) · [validation 0.6.18](docs/validation-0.6.18.md) · [validation 0.6.17](docs/validation-0.6.17.md) · [validation 0.6.16](docs/validation-0.6.16.md) · [validation 0.6.15](docs/validation-0.6.15.md) · [validation 0.6.14](docs/validation-0.6.14.md) · [validation 0.6.13](docs/validation-0.6.13.md) · [validation 0.6.12](docs/validation-0.6.12.md) · [validation 0.6.11](docs/validation-0.6.11.md) · [validation 0.6.10](docs/validation-0.6.10.md) · [validation 0.6.9](docs/validation-0.6.9.md) · [validation 0.6.8](docs/validation-0.6.8.md) · [validation 0.6.7](docs/validation-0.6.7.md) · [validation 0.6.6](docs/validation-0.6.6.md) · [validation 0.6.5](docs/validation-0.6.5.md) · [validation 0.6.0](docs/validation-0.6.0.md) · [validation 0.5.0](docs/validation-0.5.0.md) · [validation 0.4.0](docs/validation-0.4.0.md) (archive) · [validation 0.3.6](docs/validation-0.3.6.md) (archive) · [validation 0.3.5](docs/validation-0.3.5.md) (archive) · [validation 0.3.4](docs/validation-0.3.4.md) (archive) · [validation 0.3.3](docs/validation-0.3.3.md) (archive) · [validation 0.3.2](docs/validation-0.3.2.md) (archive) · [validation 0.3.1](docs/validation-0.3.1.md) (archive) · [validation 0.3.0](docs/validation-0.3.0.md) (archive) · [validation 0.2.0](docs/validation-0.2.0.md) (archive)
+- [Validation de la version 0.6.23](docs/validation-0.6.23.md) · [validation 0.6.22](docs/validation-0.6.22.md) · [validation 0.6.21](docs/validation-0.6.21.md) · [validation 0.6.20](docs/validation-0.6.20.md) · [validation 0.6.19](docs/validation-0.6.19.md) · [validation 0.6.18](docs/validation-0.6.18.md) · [validation 0.6.17](docs/validation-0.6.17.md) · [validation 0.6.16](docs/validation-0.6.16.md) · [validation 0.6.15](docs/validation-0.6.15.md) · [validation 0.6.14](docs/validation-0.6.14.md) · [validation 0.6.13](docs/validation-0.6.13.md) · [validation 0.6.12](docs/validation-0.6.12.md) · [validation 0.6.11](docs/validation-0.6.11.md) · [validation 0.6.10](docs/validation-0.6.10.md) · [validation 0.6.9](docs/validation-0.6.9.md) · [validation 0.6.8](docs/validation-0.6.8.md) · [validation 0.6.7](docs/validation-0.6.7.md) · [validation 0.6.6](docs/validation-0.6.6.md) · [validation 0.6.5](docs/validation-0.6.5.md) · [validation 0.6.0](docs/validation-0.6.0.md) · [validation 0.5.0](docs/validation-0.5.0.md) · [validation 0.4.0](docs/validation-0.4.0.md) (archive) · [validation 0.3.6](docs/validation-0.3.6.md) (archive) · [validation 0.3.5](docs/validation-0.3.5.md) (archive) · [validation 0.3.4](docs/validation-0.3.4.md) (archive) · [validation 0.3.3](docs/validation-0.3.3.md) (archive) · [validation 0.3.2](docs/validation-0.3.2.md) (archive) · [validation 0.3.1](docs/validation-0.3.1.md) (archive) · [validation 0.3.0](docs/validation-0.3.0.md) (archive) · [validation 0.2.0](docs/validation-0.2.0.md) (archive)
 - [Historique des versions](CHANGELOG.md)
 - [Provenance des logos](assets/providers/sources.json)
 

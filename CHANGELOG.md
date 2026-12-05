@@ -1,5 +1,38 @@
 # Historique des versions
 
+## 0.6.23 — 5 décembre 2026
+
+Version **corrective** : la lecture réelle des abonnements ajoutés en 0.6.22,
+testée sur les pages réelles.
+
+### Corrections
+
+- **GitHub Copilot** : la page ne publie pas de pourcentage mais un compteur
+  (« Included usage · 1 392 / 20 000 AI credits »). Le lecteur convertit les
+  deux montants du bloc explicite en pourcentage restant (93,04 % ici) et
+  n'invente aucune date de remise à zéro.
+- **Mistral Vibe** : même principe sur l'allocation Vibe en euros
+  (« Usage de Vibe inclus · 0,09 € / 255 € »), soit 99,96 % restant ; le crédit
+  API du même écran n'est jamais pris pour l'allocation Vibe.
+- **OpenCode Go** : la page Go de la console ne publie que des estimations par
+  modèle, jamais la consommation réelle. Le fournisseur passe des comptes
+  navigateur à un **connecteur à clé API** : `GET
+  https://opencode.ai/inference/go/v1/usage` renvoie les pourcentages officiels
+  des fenêtres 5 heures, semaine et mois (`usage.rolling|weekly|monthly`). Une
+  clé Go se crée dans la console OpenCode ; la migration retire l'ancienne
+  session navigateur et son erreur « quota indisponible ».
+- **Fenêtre fermée après connexion** : Chrome/Edge peut conserver le verrou
+  `lockfile` du profil quelques instants après sa fermeture ; le lecteur attend
+  désormais sa libération (bornée à 8 s) avant de lancer la lecture, ce qui
+  supprime l'erreur « La fenêtre du navigateur est fermée » observée juste après
+  une connexion réussie.
+
+### Qualité
+
+- 345 tests unitaires, lint sans erreur ; lecteurs Copilot et Mistral Vibe
+  rejoués sur les pages réelles avec le code de production (93,04 % et 99,96 %
+  restants) ; parseur OpenCode Go testé sur la réponse officielle documentée.
+
 ## 0.6.22 — 5 décembre 2026
 
 Version **abonnements** : Ollama est retiré, OpenCode Go, GitHub Copilot et

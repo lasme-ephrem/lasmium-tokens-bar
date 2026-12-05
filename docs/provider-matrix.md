@@ -12,7 +12,7 @@ lors de la dernière tentative.
 | Antigravity | Abonnement | `antigravity-local` | auth, down, drift | — |
 | Grok / SuperGrok | Abonnement navigateur | `browser-session` | auth, rate, drift, down | — |
 | Z.ai / GLM | Abonnement navigateur | `browser-session` | auth, rate, drift, down | — |
-| OpenCode Go | Abonnement navigateur | `browser-session` | auth, rate, drift, down | — |
+| OpenCode Go | Clé API (abonnement Go) | `api-key` | auth, rate, réseau, drift | — |
 | GitHub Copilot | Abonnement navigateur | `browser-session` | auth, rate, drift, down | — |
 | Mistral Vibe | Abonnement navigateur | `browser-session` | auth, rate, drift, down | — |
 | OpenRouter | Clé API | `api-key` | auth, rate, réseau, drift | oui |

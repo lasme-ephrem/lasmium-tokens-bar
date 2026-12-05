@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createSeed } = require('../lib/seed.cjs');
-const { removeUnusedProviders, addClaude, addSubscriptionProviders, normalizeProviderPresentation } = require('../lib/migrations.cjs');
+const { removeUnusedProviders, addClaude, addSubscriptionProviders, convertOpenCodeAccount, normalizeProviderPresentation } = require('../lib/migrations.cjs');
 const { removeImportMetadata } = require('../lib/migrations.cjs');
 const { normalizeThemeSettings, addApiCooldowns, MAX_API_COOLDOWNS } = require('../lib/migrations.cjs');
 
@@ -80,6 +80,22 @@ test('OpenCode Go, GitHub Copilot and Mistral Vibe join older inventories once, 
   assert.deepEqual(state, before);
   assert.equal(addSubscriptionProviders(result.state).changed, false, 'migration idempotente');
   assert.equal(addSubscriptionProviders(createSeed()).changed, false, 'les nouvelles installations les ont déjà');
+});
+test('OpenCode Go leaves its browser-account session when it becomes a key connector', () => {
+  const state = createSeed();
+  const opencode = state.providers.find(p => p.id === 'opencode-go');
+  Object.assign(opencode, { accountSession: { kind: 'subscription-browser' }, error: 'OpenCode Go connecté · quota indisponible.' });
+  state.connectorHealth = { 'opencode-go': { state: 'drift' }, openai: { state: 'ok' } };
+  const before = structuredClone(state);
+  const result = convertOpenCodeAccount(state);
+  assert.equal(result.changed, true);
+  const converted = result.state.providers.find(p => p.id === 'opencode-go');
+  assert.equal('accountSession' in converted, false);
+  assert.equal(converted.error, null);
+  assert.deepEqual(result.state.connectorHealth, { openai: { state: 'ok' } }, 'ancienne santé retirée, les autres conservées');
+  assert.deepEqual(state, before);
+  assert.equal(convertOpenCodeAccount(result.state).changed, false, 'migration idempotente');
+  assert.equal(convertOpenCodeAccount(createSeed()).changed, false);
 });
 test('Removing unused providers preserves remaining subscriptions, remaining balances, settings and history', () => {
   const original = createSeed();
