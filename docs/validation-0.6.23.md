@@ -1,7 +1,8 @@
 # Validation 0.6.23
 
 Date : 5 décembre 2026
-Version : 0.6.23 (corrective ; commit et artefacts consignés à la publication)
+Commit : `9bb1527` — tag `v0.6.23`
+Release : https://github.com/lasme-ephrem/lasmium-tokens-bar/releases/tag/v0.6.23
 
 Version **corrective** : lecture réelle des abonnements ajoutés en 0.6.22.
 
@@ -56,8 +57,19 @@ identité) :
 
 ## Publication
 
-À compléter après le workflow Release : commit, tag `v0.6.23`, empreintes
-SHA-256 du ZIP et de l'installeur, `latest.json` signé.
+| Fichier | SHA-256 |
+| --- | --- |
+| `LasmiumTokensHub-0.6.23-win32-x64.zip` | `6038c76d68a0e1986971787d3ca7e70e4f184371fed3740031673f38577ba9fc` |
+| `LasmiumTokensHub-Setup-0.6.23.exe` | `306eabdd65fe3f9d60e562b1f02515db45470b267e87ffcbda8f34b5e26ccd57` |
+
+- Workflow Release du tag `v0.6.23` : **succès** (build Windows et brouillon) ;
+  CI du commit `9bb1527` : **succès**.
+- Secret `LASMIUM_UPDATER_PRIVATE_KEY` toujours absent : `latest.json` signé
+  localement sur le ZIP réel de la release, joint, puis release publiée et
+  marquée latest.
+- `latest.json` public : HTTP 200, version 0.6.23, 159 391 617 octets,
+  SHA-256 `6038c76d…`, signature vérifiée pour un client 0.6.22 ; ZIP
+  accessible (HTTP 200) et `SHA256SUMS-0.6.23.txt` concordant.
 
 ## Limites connues
 
