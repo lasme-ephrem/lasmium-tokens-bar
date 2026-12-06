@@ -665,6 +665,17 @@ const fontBytes = await fs.readFile(fontFile);
         { currency: 'USD', remaining: 10 }, { currency: 'CNY', remaining: 42.5 },
       ] },
     });
+    // OpenCode Go : 5 h libre mais semaine épuisée → service bloqué.
+    Object.assign(state.providers.find(p => p.id === 'opencode-go'), {
+      active: true, connected: true, error: null,
+      snapshot: { source: 'api', updatedAt: stamp, connectorVersion: 'opencode-go-api-v1',
+        quotaRemaining: 0, resetAt: '2026-12-07T00:00:00.000Z', quotaBlocked: true, quotaBlockingLabel: 'Semaine',
+        quotaWindows: [
+          { label: '5 heures', remaining: 100, resetAt: null },
+          { label: 'Semaine', remaining: 0, resetAt: '2026-12-07T00:00:00.000Z' },
+          { label: 'Mois', remaining: 50, resetAt: null },
+        ] },
+    });
     page = 'overview'; filter = 'all'; query = '';
     render();
   });
@@ -673,6 +684,11 @@ const fontBytes = await fs.readFile(fontFile);
   assert.deepEqual(await page.locator('.card:has([data-open="antigravity"]) .quota-period-label').allTextContents(), ['Hebdo', 'Horaire', 'Hebdo', 'Horaire', 'Hebdo Argon']);
   assert.deepEqual(await page.locator('.card:has([data-open="zai"]) .quota-period-label').allTextContents(), ['Horaire']);
   assert.equal(await page.locator('.card:has([data-open="zai"]) .quota-period').count(), 1, 'aucune ligne « — » pour une fenêtre absente');
+  // OpenCode Go : une fenêtre épuisée bloque le service, même avec 5 h à 100 %.
+  const openCodeCard = page.locator('.card:has([data-open="opencode-go"])');
+  assert.match(await openCodeCard.innerText(), /Bloqué · limite hebdomadaire atteinte/);
+  assert.match(await openCodeCard.locator('.card-bottom .level-pill').innerText(), /Épuisé/);
+  assert.match(await quick.locator('[data-provider="opencode-go"] .quick-level').innerText(), /Épuisé/);
   assert.doesNotMatch(await page.locator('.card:has([data-open="zai"])').innerText(), /—/);
   const cardsText = await page.locator('#provider-cards').innerText();
   assert.doesNotMatch(cardsText, /\b5 h\b/, 'plus aucun libellé « 5 h » dans les cartes');

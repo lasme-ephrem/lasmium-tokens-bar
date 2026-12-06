@@ -213,6 +213,7 @@ function allQuotaPeriodsExhausted(provider) {
 }
 
 function providerResourceLevel(provider) {
+  if (quotaBlock(provider)) return 'empty';
   const currentLevel = ResourceLevels.providerLevel(provider);
   if (provider.type !== 'subscription' || currentLevel === 'unknown') {
     return currentLevel;
@@ -270,9 +271,35 @@ function resourceUnverified(provider) {
     || Date.now() - Date.parse(provider.snapshot?.updatedAt) > FRESHNESS_MS);
 }
 
+// OpenCode Go : 5 h, semaine et mois sont des plafonds imbriqués, pas des
+// réserves alternatives. Une fenêtre épuisée bloque le service : le mois prime
+// sur la semaine, la semaine sur 5 h. Un ancien relevé (avant le drapeau) est
+// interprété avec la même règle, jamais avec le meilleur niveau restant.
+function quotaBlock(provider) {
+  const snapshot = provider.snapshot;
+  if (!snapshot) return null;
+  if (snapshot.quotaBlocked) return snapshot.quotaBlockingLabel || 'Mois';
+  if (provider.id !== 'opencode-go') return null;
+  for (const label of ['Mois', 'Semaine', '5 heures']) {
+    const window = (snapshot.quotaWindows || []).find(item => item.label === label);
+    if (window && window.remaining === 0) return label;
+  }
+  return null;
+}
+
 function resourceNotice(provider, compact = false) {
   const levelName = providerResourceLevel(provider);
   if (levelName === 'unknown') return '';
+  const className = compact ? 'quick-resource-status' : 'resource-status';
+  const suffix = resourceUnverified(provider) ? ' · dernier relevé' : '';
+  // Une limite bloquante prime sur le niveau des autres fenêtres.
+  const block = quotaBlock(provider);
+  if (block) {
+    const word = block === 'Mois' ? 'mensuelle' : block === 'Semaine' ? 'hebdomadaire' : 'horaire';
+    const window = (provider.snapshot?.quotaWindows || []).find(item => item.label === block);
+    const until = window?.resetAt ? ` · reprise le ${shortDate(window.resetAt)}` : '';
+    return `<span class="${className}">${escapeHtml(`Bloqué · limite ${word} atteinte${until}${suffix}`)}</span>`;
+  }
   const emptyBalance = (provider.snapshot?.balances || [])
     .some(balance => ResourceLevels.level(balance.remaining, balance.currency) === 'empty');
   const quotaPeriods = provider.type === 'subscription' ? quotaStatusPeriods(provider) : [];
@@ -289,8 +316,6 @@ function resourceNotice(provider, compact = false) {
   } else {
     return '';
   }
-  const className = compact ? 'quick-resource-status' : 'resource-status';
-  const suffix = resourceUnverified(provider) ? ' · dernier relevé' : '';
   return `<span class="${className}">${escapeHtml(text + suffix)}</span>`;
 }
 

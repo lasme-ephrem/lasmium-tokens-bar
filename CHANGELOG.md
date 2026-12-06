@@ -1,5 +1,32 @@
 # Historique des versions
 
+## 0.6.24 — 6 décembre 2026
+
+Version **corrective** : OpenCode Go — une fenêtre épuisée bloque le service.
+
+### Correction
+
+- Les fenêtres 5 heures, semaine et mois d'OpenCode Go sont des **plafonds
+  imbriqués**, pas des réserves alternatives. Une fenêtre épuisée bloque
+  l'usage : le **mois prime sur la semaine, la semaine sur 5 heures**. Avec
+  5 h à 100 % et la semaine à 0 %, l'application affichait « Suffisant » et
+  laissait croire que le service restait utilisable ; elle affiche désormais
+  **« Épuisé »** et **« Bloqué · limite hebdomadaire atteinte · reprise le … »**
+  sur la carte, avec la même puce dans le widget.
+- `status: rate-limited` de l'endpoint est traité comme une fenêtre épuisée,
+  même si `percent` n'a pas encore atteint 100.
+- Le relevé enregistre la fenêtre bloquante (`quotaBlocked`,
+  `quotaBlockingLabel`) ; un ancien relevé est interprété avec la même règle.
+- Les autres fournisseurs gardent leur logique : Claude « Fable » ou
+  Antigravity « Argon » restent des limites de modèle indépendantes et ne
+  bloquent pas tout le service.
+
+### Qualité
+
+- 346 tests unitaires (priorités mois > semaine > 5 h, `rate-limited` sans
+  100 %, refus des réponses invalides), lint sans erreur, smoke desktop avec
+  le cas réel « 5 h 100 %, semaine 0 %, mois 50 % » sur la carte et le widget.
+
 ## 0.6.23 — 5 décembre 2026
 
 Version **corrective** : la lecture réelle des abonnements ajoutés en 0.6.22,

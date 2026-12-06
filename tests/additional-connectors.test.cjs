@@ -111,3 +111,26 @@ test('OpenCode Go uses the fixed usage endpoint with the Go API key', async () =
   assert.equal(info.keyLabel, 'Clé API OpenCode Go');
   assert.equal(info.endpoint, undefined, 'l’endpoint n’est jamais exposé au renderer');
 });
+
+test('OpenCode Go treats any exhausted window as a service-wide block (month > week > 5h)', () => {
+  const body = (rolling, weekly, monthly) => ({ usage: {
+    rolling: { status: rolling ? 'rate-limited' : 'ok', percent: rolling ? 100 : 0, resetsAt: '2026-12-06T06:00:00.000Z' },
+    weekly: { status: weekly ? 'rate-limited' : 'ok', percent: weekly ? 100 : 0, resetsAt: '2026-12-07T00:00:00.000Z' },
+    monthly: { status: monthly ? 'rate-limited' : 'ok', percent: monthly ? 100 : 0, resetsAt: '2027-01-03T17:00:00.000Z' },
+  } });
+  // Cas réel : 5 h libre, semaine épuisée, mois libre → bloqué par la semaine.
+  const week = parseResponse('opencode-go', body(false, true, false));
+  assert.equal(week.quotaBlocked, true);
+  assert.equal(week.quotaBlockingLabel, 'Semaine');
+  assert.equal(week.quotaRemaining, 0);
+  // Le mois épuisé prime sur la semaine.
+  assert.equal(parseResponse('opencode-go', body(false, true, true)).quotaBlockingLabel, 'Mois');
+  // 5 h seul : bloqué aussi, avec le bon libellé.
+  assert.equal(parseResponse('opencode-go', body(true, false, false)).quotaBlockingLabel, '5 heures');
+  // Rien d'épuisé : aucun blocage.
+  assert.equal(parseResponse('opencode-go', body(false, false, false)).quotaBlocked, undefined);
+  // `status: rate-limited` bloque même si percent n'est pas encore à 100.
+  const limited = parseResponse('opencode-go', { usage: { weekly: { status: 'rate-limited', percent: 40, resetsAt: '2026-12-07T00:00:00.000Z' } } });
+  assert.equal(limited.quotaWindows[0].remaining, 0);
+  assert.equal(limited.quotaBlockingLabel, 'Semaine');
+});
