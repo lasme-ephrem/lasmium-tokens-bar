@@ -1,7 +1,8 @@
 # Validation 0.6.24
 
 Date : 6 décembre 2026
-Version : 0.6.24 (corrective ; commit et artefacts consignés à la publication)
+Commit : `0f50e91` — tag `v0.6.24`
+Release : https://github.com/lasme-ephrem/lasmium-tokens-bar/releases/tag/v0.6.24
 
 Version **corrective** : OpenCode Go — une fenêtre épuisée bloque le service.
 
@@ -46,4 +47,13 @@ imbriqués d'OpenCode Go.
 
 ## Publication
 
-À compléter après le workflow Release (commit, tag, empreintes, signature).
+| Fichier | SHA-256 |
+| --- | --- |
+| `LasmiumTokensHub-0.6.24-win32-x64.zip` | `e0de6d1d307e488db276bf7b505ce44e6680db82b392a8cd3ca47eef84b16d3c` |
+| `LasmiumTokensHub-Setup-0.6.24.exe` | `2dd54baa88afde14430710e8f395f2da8684738cb492d3498c7382340c1c00ff` |
+
+- Workflow Release `v0.6.24` : **succès** ; CI du commit `0f50e91` : **succès**.
+- `latest.json` signé localement (secret CI absent), joint, release publiée et
+  marquée latest.
+- `latest.json` public : HTTP 200, version 0.6.24, 159 394 721 octets,
+  SHA-256 `e0de6d1d…`, signature vérifiée pour un client 0.6.23.
