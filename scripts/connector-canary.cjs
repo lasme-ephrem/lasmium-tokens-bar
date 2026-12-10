@@ -11,7 +11,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { loadPacks } = require('../lib/connector-packs.cjs');
 const { fetchUsage } = require('../lib/connectors.cjs');
-const { loadCanaryEnv } = require('../lib/canary-env.cjs');
+const { loadCanaryEnv } = require('./canary-env.cjs');
 const packageJson = require('../package.json');
 
 const ROOT = path.join(__dirname, '..');

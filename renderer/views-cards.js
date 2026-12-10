@@ -51,7 +51,6 @@ function statusBadge(provider) {
 function strategyLabel(strategy) {
   return {
     'claude-direct': 'Lecture directe',
-    'claude-desktop': 'Claude Desktop',
     'openai-codex': 'Codex',
     'antigravity-local': 'Application locale',
     'browser-session': 'Navigateur',
@@ -182,6 +181,14 @@ function claudeFableHint(provider, groups) {
   return /^pro$/i.test(plan.trim()) ? 'Hebdo Fable : non incluse avec Pro.' : '';
 }
 
+// Changement de forfait détecté (Pro ↔ Max) : avis visible 14 jours. Le prix de
+// la fiche est saisi à la main, l'application ne le modifie jamais.
+function claudePlanNotice(provider) {
+  const change = provider.planChange;
+  if (!change?.to || !(Date.now() - Date.parse(change.at) < 14 * 86400000)) return '';
+  return `${change.from ? `Forfait passé de ${change.from} à ${change.to}` : `Forfait détecté : ${change.to}`} · vérifie le prix dans la fiche.`;
+}
+
 function quotaPeriodLabel(provider, key, label) {
   if (provider.id === 'claude' && key === 'Fable · Semaine') return 'Hebdo Fable';
   if (provider.id === 'antigravity' && key.includes('Argon')) return 'Hebdo Argon';
@@ -248,14 +255,6 @@ function quotaLimitStatus(provider, key, label, groupName = '') {
     return `Limite ${period}${model ? ' ' + model : ''} atteinte`;
   }
   return `Limite ${groupName ? groupName + ' · ' : ''}${period} atteinte`;
-}
-
-function quotaSlotLabel(provider, slot) {
-  if (provider.id === 'antigravity' && slot.group === 'Gemini 4 Argon') return 'Hebdo Argon';
-  const label = quotaPeriodLabel(provider, slot.key, slot.period);
-  if (label === 'Hebdo Fable') return label;
-  const group = slot.group === 'Claude et GPT' ? 'Claude / GPT' : slot.group;
-  return group ? `${group} · ${label}` : label;
 }
 
 function resourceAmount(balance) {
@@ -435,8 +434,9 @@ function card(provider) {
           : 'Échéance à préciser')
         : '';
   const meta = groups.length ? freshnessMarkup(snapshot?.updatedAt) : escapeHtml(subline);
-  const fableHint = provider.id === 'claude' ? claudeFableHint(provider, groups) : '';
-  const claudeHint = fableHint ? `<p class="card-hint">${fableHint}</p>` : '';
+  const claudeHint = provider.id === 'claude'
+    ? [claudePlanNotice(provider), claudeFableHint(provider, groups)].filter(Boolean)
+      .map(text => `<p class="card-hint">${escapeHtml(text)}</p>`).join('') : '';
   const simpleQuota = groups.length ? '' : `<div class="metric-label">${label}</div>`
     + `<div class="metric-row"><p class="metric">${metric}</p>${metricPill}</div>`
     + `<p class="metric-note">${escapeHtml(note)}</p>`
@@ -457,7 +457,7 @@ function card(provider) {
     + `<div class="card-content">`
     + `${groups.length
       ? `<p class="metric-label">Quotas restants</p>${quotaGroupsMarkup(groups, provider)}${claudeHint}`
-      : simpleQuota}`
+      : `${simpleQuota}${claudeHint}`}`
     + `${resourceNotice(provider)}`
     + `<div class="card-bottom"><span class="card-meta">${meta}</span>`
     + `<span class="card-badges">${levelPill(levelName, unit)}${statusBadge(provider)}</span></div>`

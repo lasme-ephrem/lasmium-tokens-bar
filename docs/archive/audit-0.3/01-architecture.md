@@ -3,7 +3,7 @@
 **Rapport** : analyse d'architecture, du processus principal, de l'IPC et du modèle de données.
 **Application** : ProvidersBar 0.2.1 (`package.json:3`), Electron 44.2.0 (`package.json:20`), Windows x64.
 **Méthode** : lecture intégrale du code (aucune exécution : pas de `npm start`, pas de build, pas de test). Tous les constats sont appuyés par `fichier:ligne`. Les points non observables en lecture statique sont explicitement marqués **non vérifié**.
-**Périmètre lu** : `main.cjs` (690 lignes), `preload.cjs` (26), `lib/*.cjs|js` (18 modules), `renderer/*`, `scripts/*`, `tests/*` (survol), `package.json`, `docs/architecture.md`, `docs/maintenance.md`, `docs/validation-0.2.0.md`, `CHANGELOG.md`, `README.md`, `.gitignore`, arborescence `dist/`.
+**Périmètre lu** : `main.cjs` (690 lignes), `preload.cjs` (26), `lib/*.cjs|js` (18 modules), `renderer/*`, `scripts/*`, `tests/*` (survol), `package.json`, `docs/architecture.md`, `docs/maintenance.md`, `docs/validations/validation-0.2.0.md`, `CHANGELOG.md`, `README.md`, `.gitignore`, arborescence `dist/`.
 
 > Note de comptage : la tâche annonce `main.cjs` à 687 lignes ; le fichier en compte **690** (lecture directe, et identique dans `dist/ProvidersBar-win32-x64/resources/app/main.cjs`).
 

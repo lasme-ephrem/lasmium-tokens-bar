@@ -84,5 +84,5 @@ uniquement, `LASMIUM_ALLOW_UNSIGNED_PACKS=1` autorise un pack non signé.
 
 `npm test` → `npm run verify` → les trois smokes → `npm run package` →
 `npm run release:artifacts` → `npm run update:portable`. Documenter les
-SHA-256 dans `docs/validation-<version>.md` et ne jamais réinitialiser les
+SHA-256 dans `docs/validations/validation-<version>.md` et ne jamais réinitialiser les
 données du dossier portable.

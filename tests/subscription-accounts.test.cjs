@@ -18,7 +18,7 @@ function inspect(id, text, { login = false, authenticated = false, conversation 
 
 test('Active subscription portals have account connectors and explicit windows, no monetary balance', () => {
   // Copilot et Mistral Vibe publient des compteurs mensuels, couverts plus bas.
-  for (const id of Object.keys(accounts).filter(id=>!['openai','claude','copilot','mistral-vibe'].includes(id))) {
+  for (const id of Object.keys(accounts).filter(id=>!['openai','copilot','mistral-vibe'].includes(id))) {
     assert.equal(connectionInfo(id).mode, 'account');
     const result = inspect(id, '5 hour usage limit\n80% remaining\nWeekly usage limit\n35% used\nResets 2026-10-07T12:00:00Z');
     const s = parseAccountUsage(id, result);
@@ -30,15 +30,6 @@ test('Active subscription portals have account connectors and explicit windows, 
     assert.equal('usageKind' in s, id === 'grok');
     if (id === 'grok') assert.equal(s.usageKind, 'x-subscription-shared');
   }
-});
-test('Claude Pro reads only the session and weekly percentages from usage settings', () => {
-  const text='Votre utilisation\nPro\nNouvelle semaine. 9% de votre limite hebdomadaire utilisée.\nSession actuelle\nRéinitialisation à 4:40\n12 % utilisés\nCette semaine\nRéinitialisation le mercredi 10:00\n9 % utilisés\nCrédits d’utilisation\n100 %';
-  const result=inspect('claude',text);
-  const snapshot=parseAccountUsage('claude',result);
-  assert.deepEqual(snapshot.quotaWindows.map(w=>[w.label,w.remaining]),[['5 heures',88],['Semaine',91]]);
-  assert.equal(snapshot.quotaRemaining,88);
-  for (const options of [{login:true},{foreign:true},{conversation:true}]) assert.equal(inspect('claude',text,options).authenticated,false);
-  assert.equal(parseAccountUsage('claude',inspect('claude','Votre utilisation\nSession actuelle\n12 %\nCette semaine\n9 %')),null);
 });
 test('French wording, zero and 100 are preserved; ambiguous values never invent a quota', () => {
   const s = parseAccountUsage('grok', inspect('grok', '5 heures\n100 % utilisés\nSemaine\n0 % consommés', { page: 'legacy' }));
@@ -328,13 +319,13 @@ test('Sessions open interactively, refresh without a window, close after reading
   } finally { await h.controller.closeAll(); }
 });
 
-test('Claude human verification keeps Chrome open until the usage page becomes readable', async () => {
+test('Human verification keeps Chrome open until the usage page becomes readable', async () => {
   let reads = 0, closes = 0, options, saved;
   const updates = [];
-  const controller = createSubscriptionController({ dataDir: 'test-only', onChange() { updates.push(controller.info('claude').status); },
+  const controller = createSubscriptionController({ dataDir: 'test-only', onChange() { updates.push(controller.info('grok').status); },
     deleteProfile: async () => {}, onResult: async (_id, snapshot) => { saved = snapshot; },
     openBrowser: async (_dir, id, headless, input) => {
-      assert.equal(id, 'claude'); assert.equal(headless, true); options = input;
+      assert.equal(id, 'grok'); assert.equal(headless, true); options = input;
       return { isOpen: () => closes === 0, close: async () => { closes++; }, readSubscriptionPage: async () => {
         assert.equal(closes, 0); reads++;
         return reads === 1 ? { authenticated: false, blocked: 'challenge', windows: [] } :
@@ -343,7 +334,7 @@ test('Claude human verification keeps Chrome open until the usage page becomes r
     },
   });
   try {
-    await controller.read('claude', { background: true, interactive: true });
+    await controller.read('grok', { background: true, interactive: true });
     assert.equal(options.interactive, true);
     assert.deepEqual(saved.quotaWindows.map(w => w.remaining), [88, 91]);
     assert.ok(updates.includes('waiting'));

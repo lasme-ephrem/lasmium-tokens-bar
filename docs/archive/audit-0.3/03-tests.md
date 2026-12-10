@@ -1,6 +1,6 @@
 # Analyse 03 — Qualité et couverture des tests (ProvidersBar 0.2.1)
 
-> Mission : tâche partagée `task-3`. Périmètre : `tests/` (19 fichiers), `package.json`, scripts smoke/verify, `docs/maintenance.md`, `docs/validation-0.2.0.md`, et cartographie de `lib/` (19 modules) + `main.cjs`.
+> Mission : tâche partagée `task-3`. Périmètre : `tests/` (19 fichiers), `package.json`, scripts smoke/verify, `docs/maintenance.md`, `docs/validations/validation-0.2.0.md`, et cartographie de `lib/` (19 modules) + `main.cjs`.
 > Seul fichier produit : `analysis/03-tests.md`. Aucun code, test ou script n'a été modifié.
 
 ## 1. Méthode
@@ -16,7 +16,7 @@
 | Tests Electron exécutés | **non** — `test:desktop`, `test:claude:desktop`, `test:resources:desktop` exigent une session graphique Windows + Playwright Electron ; analyse **statique** du code à la place (voir §5) |
 | Build / `npm start` | non exécutés (hors mission) |
 
-Fichiers lus intégralement : les 19 fichiers de `tests/`, les 19 modules de `lib/`, `main.cjs`, `preload.cjs`, `scripts/smoke.cjs` (646 lignes), `scripts/smoke-claude.cjs`, `scripts/smoke-resource-status.cjs`, `scripts/verify-connections.cjs`, `scripts/app-resources.cjs`, `scripts/runtime-dependencies.cjs`, `scripts/package.cjs`, `renderer/index.html`, `docs/maintenance.md`, `docs/validation-0.2.0.md`, `package.json`, `.gitignore`.
+Fichiers lus intégralement : les 19 fichiers de `tests/`, les 19 modules de `lib/`, `main.cjs`, `preload.cjs`, `scripts/smoke.cjs` (646 lignes), `scripts/smoke-claude.cjs`, `scripts/smoke-resource-status.cjs`, `scripts/verify-connections.cjs`, `scripts/app-resources.cjs`, `scripts/runtime-dependencies.cjs`, `scripts/package.cjs`, `renderer/index.html`, `docs/maintenance.md`, `docs/validations/validation-0.2.0.md`, `package.json`, `.gitignore`.
 
 Commande de couverture complémentaire (n'altère rien, Node 24 la fournit nativement) :
 
@@ -61,7 +61,7 @@ Extrait exact de la sortie (les 135 lignes `✔` sont omises ici, aucune n'est `
 Deux constats de lecture :
 
 - Le compte statique de blocs `test(` est de 132, mais `tests/native-login.test.cjs` génère 3 tests via une boucle (`for … of accounts.filter(nativeLogin)`) + 1 test contrôleur, ce qui donne bien 135 tests exécutés (vérifié fichier par fichier).
-- `docs/validation-0.2.0.md` annonce « 133 tests unitaires réussis » ; le dépôt 0.2.1 en compte **135**. La documentation de validation n'a pas été mise à jour pour 0.2.1 (écart mineur mais à corriger pour la traçabilité).
+- `docs/validations/validation-0.2.0.md` annonce « 133 tests unitaires réussis » ; le dépôt 0.2.1 en compte **135**. La documentation de validation n'a pas été mise à jour pour 0.2.1 (écart mineur mais à corriger pour la traçabilité).
 
 Répartition par fichier (tests réellement exécutés) :
 
@@ -342,7 +342,7 @@ La base de tests est **nettement au-dessus de la moyenne** pour un projet Electr
 11. **Fixtures partagées** : extraire les helpers dupliqués (`provider()`, `wallet()`, documents DOM Grok/Z.ai) dans un `tests/helpers/` et documenter leur fidélité aux formats observés (référence `docs/maintenance.md`).
 12. **Supprimer les flakes potentiels** : passer le test `watchFile` en horloge simulée quand possible, remplacer les attentes réelles par `t.mock.timers` (le contrôleur s'y prête déjà), regrouper les tests multi-processus.
 13. **Nettoyer `test-results/` automatiquement** en fin de smoke (ou au démarrage) et documenter sa taille ; ne pas dépendre du dépôt pour les fixtures `npm test` (préférer `os.tmpdir()`).
-14. **Mettre à jour la documentation** : `docs/maintenance.md` (distinguer `npm test` des smoke Electron, ajouter la commande de couverture), `docs/validation-0.2.0.md` (133 → 135 tests, ou créer `validation-0.2.1.md`), et consigner les formats observés (Ollama « Usage credits », Grok `number-flow-react`) déjà partiellement présents.
+14. **Mettre à jour la documentation** : `docs/maintenance.md` (distinguer `npm test` des smoke Electron, ajouter la commande de couverture), `docs/validations/validation-0.2.0.md` (133 → 135 tests, ou créer `validation-0.2.1.md`), et consigner les formats observés (Ollama « Usage credits », Grok `number-flow-react`) déjà partiellement présents.
 15. **CI minimale** : workflow Windows `npm ci && npm test` sur push/PR, et job nocturne ou manuel pour les smoke Electron.
 
 ---

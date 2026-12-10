@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { parseCanaryEnv, loadCanaryEnv } = require('../lib/canary-env.cjs');
+const { parseCanaryEnv, loadCanaryEnv } = require('../scripts/canary-env.cjs');
 
 test('le fichier de canary accepte les variables attendues et ignore le reste', () => {
   const values = parseCanaryEnv([

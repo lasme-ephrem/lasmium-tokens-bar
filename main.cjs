@@ -20,6 +20,7 @@ const { secureWindow, applyDataDirAcl, purgeLeftovers } = require('./lib/window-
 const { sanitizeStateForExport } = require('./lib/privacy-export.cjs');
 const { buildDiagnosticBundle } = require('./lib/diagnostic-bundle.cjs');
 const antigravityTransport = require('./lib/antigravity-account.cjs');
+const claudePlan = require('./lib/claude-plan.cjs');
 const { validatePatch, summary, daysUntil, isTracked, expireSubscriptions } = require('./lib/domain.cjs');
 const apiSpending = require('./lib/api-spending.cjs');
 const { fetchUsage } = require('./lib/connectors.cjs');
@@ -119,7 +120,9 @@ const cooldowns = {
 // (session.defaultSession.fetch) partagé avec les appels API. Le renouvellement
 // OAuth est créé par la même factory, donc sans globalThis.fetch.
 // Le jeton expiré est renouvelé par Claude Code lui-même, en arrière-plan.
+// Le forfait (Pro, Max…) est relu avec le même jeton : un changement de forfait est suivi seul.
 const claudeReader = claudeLive.createClaudeLiveReader({ fetchImpl: apiFetch,
+  planReader: claudePlan.createPlanReader({ fetchImpl: apiFetch }),
   renewWithClaudeCode: () => claudeCli.renewConnection({ cwd: path.join(dataDir, 'claude-code') }) });
 // Connexion Claude déléguée au Claude Code officiel, toujours sur l'abonnement.
 const claudeCli = createClaudeCli();
@@ -176,6 +179,7 @@ const providerFlows = createProviderFlows({
   syncOne: (id, options) => syncOne(id, options),
   claudeReader,
   claudeCli,
+  readLocalClaudePlan: claudePlan.createLocalPlanReader(),
   antigravityTransport,
 });
 const {

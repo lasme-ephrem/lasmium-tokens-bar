@@ -133,7 +133,6 @@ const isTracked = provider => Boolean(
 );
 const subscriptionStatus = provider =>
   provider.subscriptionStatus || (provider.active ? 'active' : 'paused');
-const providerById = id => state.providers.find(provider => provider.id === id);
 
 // Logo décoratif si le nom du fournisseur est déjà affiché en texte à côté.
 function logo(provider, small = false) {

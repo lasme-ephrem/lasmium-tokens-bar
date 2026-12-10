@@ -75,7 +75,7 @@ test('Repeated Grok automatic refreshes use no browser window; login and explici
   for (const launch of launches) {
     assert.equal(launch.kind, 'reader');
     assert.equal(launch.args[2], true, 'automatic Grok readings must be headless');
-    assert.equal(launch.args[3].minimized, false, 'a minimized window is still an unwanted window');
+    assert.equal(launch.args[3].minimized, undefined, 'aucune fenêtre, même réduite, pour une lecture automatique');
   }
   await openSubscriptionBrowser('fixture-profile', 'grok', true, { interactive: true }, dependencies);
   assert.equal(launches.at(-1).args[2], false);
@@ -202,12 +202,11 @@ test('Arguments du lecteur : pipe partout, port nulle part, fenêtre visible con
   assert.ok(headless.includes('--remote-debugging-pipe'));
   assert.ok(headless.includes('--headless=new'));
   assert.ok(!headless.some(arg => /remote-debugging-(port|address)/.test(arg)));
-  const visible = readerArguments('C:\\data\\profile', 'https://claude.ai/settings/usage', { headless: false, minimized: true });
+  const visible = readerArguments('C:\\data\\profile', 'https://grok.com/dashboard', { headless: false });
   assert.ok(visible.includes('--new-window'));
-  assert.ok(visible.includes('--start-minimized'));
   assert.ok(visible.includes('--remote-debugging-pipe'), 'la vérification interactive lit par pipe, sans port');
   assert.ok(!visible.some(arg => /remote-debugging-(port|address)/.test(arg)));
-  assert.equal(visible.at(-1), 'https://claude.ai/settings/usage');
+  assert.equal(visible.at(-1), 'https://grok.com/dashboard');
 });
 function minimalChild({ stubborn = false } = {}) {
   const child = new EventEmitter();

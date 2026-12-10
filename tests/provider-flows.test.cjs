@@ -71,6 +71,8 @@ function harness() {
     cliSubscription: async () => identity(),
     cliLogin: async () => identity(),
     antigravityRead: async () => antigravitySnapshotAt(Date.now()),
+    // Forfait local (profil mis en cache par Claude Code) : inconnu par défaut.
+    localClaudePlan: async () => null,
     syncOne: async () => {},
   };
   // Comme lib/claude-live-usage.cjs : un succès programme la prochaine lecture
@@ -129,6 +131,7 @@ function harness() {
     markHealthFailure,
     syncOne: (id, options) => { calls.push(['syncOne', id, options]); return services.syncOne(id, options); },
     claudeReader,
+    readLocalClaudePlan: () => { calls.push(['local-plan']); return services.localClaudePlan(); },
     claudeCli: {
       subscription: () => { calls.push(['cli-status']); return services.cliSubscription(); },
       login: () => { calls.push(['cli-login']); return services.cliLogin(); },
@@ -432,3 +435,98 @@ test('verifyAntigravity marque la santé en échec quand l’application est fer
   assert.equal(h.count('antigravity'), 2);
 });
 
+// --- Forfait Claude : suivi d'un changement Pro ↔ Max -------------------------------
+
+const planOf = (key, tier = null) => ({ key, name: { max: 'Max', pro: 'Pro' }[key], tier });
+const maxWindows = [{ label: '5 heures', remaining: 80, resetAt: null }, { label: 'Semaine', remaining: 70, resetAt: null }, { label: 'Fable · Semaine', remaining: 60, resetAt: null }];
+const proWindows = maxWindows.slice(0, 2);
+
+test('forfait Claude : un changement Max → Pro lu à la source met à jour la fiche et laisse un avis', async t => {
+  const { advance } = clock(t);
+  const h = harness();
+  h.services.claudeRead = async () => claudeSnapshotAt(Date.now(), { quotaWindows: maxWindows, plan: planOf('max', '5x') });
+  await h.flows.verifyClaude();
+  assert.equal(h.p.claude.plan, 'Max');
+  assert.deepEqual([h.p.claude.accountSession.plan, h.p.claude.accountSession.planKey], ['Max', 'max:5x']);
+  assert.equal(h.p.claude.planChange, undefined, 'premier forfait connu : aucun changement');
+  await advance(6 * MINUTE);
+  h.services.claudeRead = async () => claudeSnapshotAt(Date.now(), { quotaWindows: proWindows, plan: planOf('pro') });
+  await h.flows.verifyClaude();
+  assert.equal(h.p.claude.plan, 'Pro');
+  assert.deepEqual([h.p.claude.accountSession.plan, h.p.claude.accountSession.planKey], ['Pro', 'pro']);
+  assert.equal(h.p.claude.planChange.from, 'Max 5x');
+  assert.equal(h.p.claude.planChange.to, 'Pro');
+  assert.ok(h.p.claude.snapshot.quotaWindows.every(window => !window.label.includes('Fable')), 'plus de fenêtre Fable avec Pro');
+  // …et retour à Max : la fenêtre Fable revient avec le relevé, l'avis suit.
+  await advance(6 * MINUTE);
+  h.services.claudeRead = async () => claudeSnapshotAt(Date.now(), { quotaWindows: maxWindows, plan: planOf('max', '20x') });
+  await h.flows.verifyClaude();
+  assert.equal(h.p.claude.plan, 'Max');
+  assert.deepEqual([h.p.claude.planChange.from, h.p.claude.planChange.to], ['Pro', 'Max 20x']);
+  assert.ok(h.p.claude.snapshot.quotaWindows.some(window => window.label === 'Fable · Semaine'));
+});
+
+test('forfait Claude : un nom de forfait saisi à la main est gardé tant qu’il désigne le même forfait', async t => {
+  clock(t);
+  const h = harness();
+  h.p.claude.plan = 'Max (5x) perso';
+  h.services.claudeRead = async () => claudeSnapshotAt(Date.now(), { plan: planOf('max', '5x') });
+  await h.flows.verifyClaude();
+  assert.equal(h.p.claude.plan, 'Max (5x) perso');
+  assert.equal(h.p.claude.planChange, undefined);
+  h.p.claude.plan = 'Plus';
+  await h.flows.verifyClaude({ manual: true });
+  assert.equal(h.p.claude.plan, 'Max', 'un forfait différent de celui du compte est corrigé');
+});
+
+test('forfait Claude : lecture impossible et forfait local différent → les anciens quotas sont retirés', async t => {
+  clock(t);
+  const h = harness();
+  h.services.claudeRead = async () => claudeSnapshotAt(Date.now(), { quotaWindows: maxWindows, plan: planOf('max', '5x') });
+  await h.flows.verifyClaude();
+  h.services.claudeRead = async () => { throw coded('auth-refused', 'Connexion Claude refusée par Anthropic.'); };
+  h.services.localClaudePlan = async () => ({ plan: planOf('pro'), source: 'profile-cache', observedAt: new Date(T0).toISOString() });
+  await assert.rejects(h.flows.verifyClaude({ manual: true }), { code: 'auth-refused' });
+  assert.equal(h.p.claude.snapshot, null, 'le relevé Max ne reste pas affiché pour un compte Pro');
+  assert.equal(h.p.claude.plan, 'Pro');
+  assert.deepEqual([h.p.claude.planChange.from, h.p.claude.planChange.to], ['Max 5x', 'Pro']);
+  assert.match(h.p.claude.error, /refusée par Anthropic\. Ton forfait Claude est passé de Max 5x à Pro : les anciens quotas ne sont plus affichés\.$/);
+  assert.equal(h.flows.info().claude.errorCode, 'auth-refused');
+  assert.match(h.flows.info().claude.message, /passé de Max 5x à Pro/);
+});
+
+test('forfait Claude : lecture impossible mais même forfait local → le dernier relevé est conservé', async t => {
+  clock(t);
+  const h = harness();
+  const live = claudeSnapshotAt(Date.now(), { quotaWindows: maxWindows, plan: planOf('max', '5x') });
+  h.services.claudeRead = async () => live;
+  await h.flows.verifyClaude();
+  h.services.claudeRead = async () => { throw coded('network', 'Service injoignable.'); };
+  h.services.localClaudePlan = async () => ({ plan: planOf('max'), source: 'credentials', observedAt: new Date(T0).toISOString() });
+  await assert.rejects(h.flows.verifyClaude({ manual: true }), { code: 'network' });
+  assert.equal(h.p.claude.snapshot, live);
+  assert.equal(h.p.claude.error, 'Service injoignable.');
+  assert.equal(h.p.claude.planChange, undefined);
+  // Forfait local illisible : même conduite, sans exception.
+  h.services.localClaudePlan = async () => { throw new Error('illisible'); };
+  await assert.rejects(h.flows.verifyClaude({ manual: true }), { code: 'network' });
+  assert.equal(h.p.claude.snapshot, live);
+});
+
+test('forfait Claude : un relevé ancien sans forfait mémorisé, avec Fable, est retiré pour un compte Pro', async t => {
+  clock(t);
+  const h = harness();
+  h.p.claude.plan = 'Pro';
+  h.p.claude.snapshot = claudeSnapshotAt(T0 - 3 * 86400000, { quotaWindows: maxWindows });
+  h.services.localClaudePlan = async () => ({ plan: planOf('pro'), source: 'profile-cache', observedAt: new Date(T0).toISOString() });
+  h.flows.syncClaudeWhenDue();
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.p.claude.snapshot, null, 'Claude déconnecté : le relevé Max ne reste pas affiché');
+  assert.deepEqual([h.p.claude.planChange.from, h.p.claude.planChange.to], [null, 'Pro']);
+  assert.equal(h.count('persist'), 1);
+  // Aucun nouvel avis tant que rien ne change.
+  h.flows.syncClaudeWhenDue();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.count('persist'), 1);
+});

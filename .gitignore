@@ -29,3 +29,7 @@ __pycache__/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Dossiers de travail des agents de code (jamais versionnés)
+.claude/
+.zcode/

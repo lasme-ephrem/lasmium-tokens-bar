@@ -77,7 +77,7 @@ test('aucun navigateur de compte n’ouvre de port CDP TCP', async () => {
 
 test('les arguments du lecteur navigateur ne contiennent que le pipe CDP', () => {
   for (const headless of [true, false]) {
-    const args = readerArguments('C:\\data\\profile', 'https://grok.com/dashboard', { headless, minimized: !headless });
+    const args = readerArguments('C:\\data\\profile', 'https://grok.com/dashboard', { headless });
     assert.ok(args.includes('--remote-debugging-pipe'));
     assert.equal(args.some(argument => /remote-debugging-(port|address)/.test(argument)), false);
     assert.equal(args.some(argument => /DevToolsActivePort/.test(argument)), false);

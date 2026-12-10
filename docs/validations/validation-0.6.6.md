@@ -75,7 +75,7 @@ Résultat vérifié :
   utiliser PowerShell 7. Le fichier lui-même est correct.
 - Une installation placée dans un dossier synchronisé (OneDrive, Documents
   synchronisés) expose son `data/` à la synchronisation : à éviter, voir
-  [`SECURITY.md`](../SECURITY.md) §8.
+  [`SECURITY.md`](../../SECURITY.md) §8.
 - `latest.json` reste signé localement : le secret `LASMIUM_UPDATER_PRIVATE_KEY`
   n'est pas configuré, par choix (voir `docs/updates.md`).
 - Windows x64 uniquement, HTTPS obligatoire, aucun certificat Authenticode.

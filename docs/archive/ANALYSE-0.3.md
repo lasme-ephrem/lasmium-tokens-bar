@@ -2,7 +2,7 @@
 
 **Objet** : audit d'ingénierie d'une application Electron Windows de suivi des quotas et abonnements de dix fournisseurs d'IA.
 **Dépôt** : `C:\Users\lasme\Desktop\projects\ProvidersBar` — branche `main`, 5 commits, version `0.2.1` (`package.json:3`).
-**Méthode** : cinq agents d'analyse en parallèle, périmètres disjoints, lecture intégrale du code et de la documentation, aucun fichier source modifié. Les rapports détaillés sont dans [`analysis/`](analysis/) ; ce document les recoupe, déduplique et hiérarchise.
+**Méthode** : cinq agents d'analyse en parallèle, périmètres disjoints, lecture intégrale du code et de la documentation, aucun fichier source modifié. Les rapports détaillés sont dans [`analysis/`](audit-0.3/) ; ce document les recoupe, déduplique et hiérarchise.
 **Date de l'analyse** : 3 novembre 2026. Analyse statique + vérifications locales (`npm test`, `npm audit`, inventaire `dist/`) ; aucun service fournisseur interrogé.
 
 ---
@@ -58,11 +58,11 @@ Chiffres clés : `main.cjs` **690 lignes**, 19 modules `lib/`, renderer `app.js`
 
 | Agent | Mission | Livrable | Note |
 |---|---|---|---:|
-| `architecte` | Architecture, processus, IPC, modèle de données, packaging | [analysis/01-architecture.md](analysis/01-architecture.md) (466 l.) | 7,5 |
-| `securite` | Secrets, isolation, surface locale, dépendances, confidentialité | [analysis/02-securite.md](analysis/02-securite.md) (338 l.) | 7 |
-| `qualite-tests` | Exécution des tests, couverture, fragilités, CI | [analysis/03-tests.md](analysis/03-tests.md) (272 l.) | 7,5 |
-| `connecteurs` | Parsing, erreurs, retries, concurrence, fuites, cycle de vie | [analysis/04-connecteurs.md](analysis/04-connecteurs.md) (471 l.) | 7,5 |
-| `ux-docs` | Interface, accessibilité, thèmes, cohérence doc↔code, produit | [analysis/05-ux-docs.md](analysis/05-ux-docs.md) (573 l.) | 5,5 |
+| `architecte` | Architecture, processus, IPC, modèle de données, packaging | [analysis/01-architecture.md](audit-0.3/01-architecture.md) (466 l.) | 7,5 |
+| `securite` | Secrets, isolation, surface locale, dépendances, confidentialité | [analysis/02-securite.md](audit-0.3/02-securite.md) (338 l.) | 7 |
+| `qualite-tests` | Exécution des tests, couverture, fragilités, CI | [analysis/03-tests.md](audit-0.3/03-tests.md) (272 l.) | 7,5 |
+| `connecteurs` | Parsing, erreurs, retries, concurrence, fuites, cycle de vie | [analysis/04-connecteurs.md](audit-0.3/04-connecteurs.md) (471 l.) | 7,5 |
+| `ux-docs` | Interface, accessibilité, thèmes, cohérence doc↔code, produit | [analysis/05-ux-docs.md](audit-0.3/05-ux-docs.md) (573 l.) | 5,5 |
 
 Chaque rapport contient les preuves `fichier:ligne`, les scénarios, une section « non vérifié » et des recommandations priorisées. Le présent document ne remplace pas ces rapports : il en donne la lecture décideur.
 
@@ -183,8 +183,8 @@ Ordre rationnel : **A** sécurise et corrige ce qui trompe l'utilisateur, **B** 
 
 | Sujet | Rapport détaillé |
 |---|---|
-| Architecture, IPC, cycle de vie, données, packaging | [analysis/01-architecture.md](analysis/01-architecture.md) |
-| Sécurité, secrets, isolation, dépendances, threat model | [analysis/02-securite.md](analysis/02-securite.md) |
-| Tests, couverture, fragilités, CI, top 10 des manques | [analysis/03-tests.md](analysis/03-tests.md) |
-| Connecteurs, parsing, erreurs, concurrence, fuites | [analysis/04-connecteurs.md](analysis/04-connecteurs.md) |
-| Interface, accessibilité, documentation, produit | [analysis/05-ux-docs.md](analysis/05-ux-docs.md) |
+| Architecture, IPC, cycle de vie, données, packaging | [analysis/01-architecture.md](audit-0.3/01-architecture.md) |
+| Sécurité, secrets, isolation, dépendances, threat model | [analysis/02-securite.md](audit-0.3/02-securite.md) |
+| Tests, couverture, fragilités, CI, top 10 des manques | [analysis/03-tests.md](audit-0.3/03-tests.md) |
+| Connecteurs, parsing, erreurs, concurrence, fuites | [analysis/04-connecteurs.md](audit-0.3/04-connecteurs.md) |
+| Interface, accessibilité, documentation, produit | [analysis/05-ux-docs.md](audit-0.3/05-ux-docs.md) |

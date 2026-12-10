@@ -54,7 +54,7 @@ Procédure à exécuter après validation des smoke tests : quitter le portable,
 
 ## Fabrication et distribution
 
-- `npm run package:release` exécuté le 3 novembre 2026 : dossier `dist/ProvidersBar-0.3.0-win32-x64/` créé, **sans `data/`**, avec `README.md`, `CHANGELOG.md`, `PRIVACY.md` et `SECURITY.md` embarqués dans `resources/app/`. L'exécutable n'est pas signé (voir [SECURITY.md](../SECURITY.md)).
+- `npm run package:release` exécuté le 3 novembre 2026 : dossier `dist/ProvidersBar-0.3.0-win32-x64/` créé, **sans `data/`**, avec `README.md`, `CHANGELOG.md`, `PRIVACY.md` et `SECURITY.md` embarqués dans `resources/app/`. L'exécutable n'est pas signé (voir [SECURITY.md](../../SECURITY.md)).
 - `npm run release:artifacts` exécuté le 3 novembre 2026 : archive `dist/ProvidersBar-0.3.0-win32-x64.zip` (**151,1 Mo**) et empreinte dans `dist/SHA256SUMS-0.3.0.txt` (`sha256 a4876621ba1d77d96e91af215da9051327d09ce5e540d8702cc345b6d50c9bb0`). Le script refuse toute archive si un dossier de données personnelles est détecté dans la release.
 - Le portable personnel (`npm run package`) n'a pas été reconstruit pendant cette validation : il conserve ses données et reste mis à jour par `npm run update:portable`.
 - Audits exécutés : `npm audit` = 0, `npm audit --omit=dev` = 0. Electron verrouillé : **44.10.2** exact (44.x requis par la refonte).

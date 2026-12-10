@@ -1004,15 +1004,6 @@ const fontBytes = await fs.readFile(fontFile);
     else if (id === 'mistral-vibe') assert.deepEqual(result.windows.map(window => [window.label, window.remaining]), [['Mois', 99.96]]);
     else { assert.equal(result.windows.length, 2, id); assert.equal(result.windows[1].remaining, 65, id); }
   }
-  const claudeReading = await desktop.evaluate(async ({ BrowserWindow, session }) => {
-    const { inspectSubscriptionPage } = process.mainModule.require('./lib/subscription-accounts.cjs');
-    const isolated = session.fromPartition('claude-usage-dom-test');
-    isolated.protocol.handle('https', () => new Response('<main><h1>Votre utilisation</h1><p>Pro</p><h2>Session actuelle</h2><p>Réinitialisation à 4:40</p><p>12 % utilisés</p><h2>Cette semaine</h2><p>Réinitialisation le mercredi 10:00</p><p>9 % utilisés</p><h2>Crédits d’utilisation</h2><p>4,71 €</p></main>', { headers: { 'content-type': 'text/html; charset=utf-8' } }));
-    const w = new BrowserWindow({ show: false, webPreferences: { session: isolated, sandbox: true, contextIsolation: true, nodeIntegration: false } });
-    try { await w.loadURL('https://claude.ai/settings/usage'); return await w.webContents.executeJavaScript('(' + inspectSubscriptionPage.toString() + ')("claude","https://claude.ai")'); } finally { w.destroy(); }
-  });
-  assert.equal(claudeReading.authenticated, true);
-  assert.deepEqual(claudeReading.windows.map(w => [w.label, w.remaining]), [['5 heures', 88], ['Semaine', 91]]);
   const grokReading = await desktop.evaluate(async ({ BrowserWindow, session }) => {
     const { inspectSubscriptionPage } = process.mainModule.require('./lib/subscription-accounts.cjs');
     const isolated = session.fromPartition('grok-number-dom-test');

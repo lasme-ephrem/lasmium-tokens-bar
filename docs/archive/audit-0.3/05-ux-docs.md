@@ -94,7 +94,7 @@ Légende : **✓** conforme, **~** partiellement conforme ou nuance, **✗** non
 | 38 | Claude : watcher 2 s, `fh`/`sd`, deux profils comparés (`docs/architecture.md:25`) | `lib/claude-desktop-usage.cjs:12-13,25,41-42`, `main.cjs:667-677` (interval 2000) | ✓ |
 | 39 | Tests/captures à examiner après modification visuelle (`docs/maintenance.md:10`) | Dossiers `test-results/` présents ; aucune capture versionnée (exclus par `.gitignore:5`) | ~ (procédure non automatisée) |
 | 40 | `npm run test:resources:desktop` couvre Argon (`docs/maintenance.md:9`) | `scripts/smoke-resource-status.cjs:82-87` annonce 5 fenêtres et les deux surfaces | ✓ |
-| 41 | Validation 0.2.0 : 133 tests unitaires (`docs/validation-0.2.0.md:7`) | 132 sites `test(` statiques au 3/11/2026, dont des tests générés en boucle (ex. `tests/native-login.test.cjs:10`) : le décompte exact ne peut pas être vérifié sans exécuter `npm test` (hors de mon périmètre) ; incohérence possible mais faible enjeu | à vérifier |
+| 41 | Validation 0.2.0 : 133 tests unitaires (`docs/validations/validation-0.2.0.md:7`) | 132 sites `test(` statiques au 3/11/2026, dont des tests générés en boucle (ex. `tests/native-login.test.cjs:10`) : le décompte exact ne peut pas être vérifié sans exécuter `npm test` (hors de mon périmètre) ; incohérence possible mais faible enjeu | à vérifier |
 
 ### 1.3 CHANGELOG vs réalité
 
@@ -106,7 +106,7 @@ Légende : **✓** conforme, **~** partiellement conforme ou nuance, **✗** non
 | 45 | 0.2.0 : remplacement complet des ressources à la mise à jour, distribution sans données | `scripts/app-resources.cjs:8-33` (staging + swap + data préservées), `scripts/package.cjs:9-11` | ✓ |
 | 46 | 0.2.0 : README réorganisé, diagnostic réel explicite, rapport local sans secrets (`CHANGELOG.md:18`) | `scripts/verify-connections.cjs` + section README `README.md:104-106` | ✓ |
 | 47 | **Manque** l'entrée 0.1.0 | Commit initial `0841ab2` « Initialise ProvidersBar: application, tests et documentation » ; l'UI affiche encore « Version 0.1.0 » (`renderer/app.js:237`) ; aucun document de validation 0.1.0 | ✗ (lacune) |
-| 48 | **Manque** une validation 0.2.1 | `docs/validation-0.2.0.md` s'arrête à 0.2.0, alors que `README.md:132` et `CHANGELOG.md:7` invoquent une vérification réelle 0.2.1 ; `docs/maintenance.md:55` la décrit partiellement | ~ |
+| 48 | **Manque** une validation 0.2.1 | `docs/validations/validation-0.2.0.md` s'arrête à 0.2.0, alors que `README.md:132` et `CHANGELOG.md:7` invoquent une vérification réelle 0.2.1 ; `docs/maintenance.md:55` la décrit partiellement | ~ |
 
 **Bilan du croisement :** 34 promesses vérifiées ou vérifiées avec nuance, 6 écarts nets (widget/fraîcheur, version affichée, ordre de consommation à 2 groupes, notification non documentée, README « Lancer Lancer », dépendance du watcher Claude à l'actualisation automatique), et plusieurs nuances de rédaction. Aucun mensonge produit majeur ; les écarts sont surtout de la **dérive documentaire** après l'ajout d'Argon et de la version 0.2.1.
 
@@ -390,7 +390,7 @@ Définitions : **Bloquant** = empêche un usage public/accessible sans contourne
 | m-19 | Pas d'annonce live lors du filtrage/recherche/rafraîchissement ; erreur de démarrage sans action | `renderer/app.js:385-386,429` | Région `aria-live` pour les résultats/erreurs, bouton Réessayer |
 | m-20 | Second `<nav>` sans nom ; onglets de fiche sans sémantique d'onglets ; `aria-valuenow` absent sur meter inconnu | `renderer/app.js:60,329,162` | Compléter ARIA (ou convertir les onglets en boutons simples assumés) |
 | m-21 | README ne documente pas les cas où l'atténuation s'applique (erreur, API déconnectée) | `README.md:18` vs `renderer/app.js:137` | Compléter la phrase |
-| m-22 | CHANGELOG sans entrée 0.1.0 ; pas de doc de validation 0.2.1 alors que le README la cite indirectement | `CHANGELOG.md:3-18` ; `docs/validation-0.2.0.md` | Ajouter l'entrée 0.1.0 (ou décider qu'elle n'a pas existé) et un `docs/validation-0.2.1.md` |
+| m-22 | CHANGELOG sans entrée 0.1.0 ; pas de doc de validation 0.2.1 alors que le README la cite indirectement | `CHANGELOG.md:3-18` ; `docs/validations/validation-0.2.0.md` | Ajouter l'entrée 0.1.0 (ou décider qu'elle n'a pas existé) et un `docs/validations/validation-0.2.1.md` |
 | m-23 | `sources.json` ne contient que des URL : pas de licence/marque, pas de date de collecte | `assets/providers/sources.json:1-12` ; `README.md:134` | Ajouter licence/marque/date et une note sur la redistribution des logos |
 | m-24 | README mélange guide utilisateur et guide développeur (lancement, npm, diagnostic) | `README.md:7-16,83-122` | Séparer `GUIDE-UTILISATEUR.md` (installation, mise à jour, sauvegarde, SmartScreen) et garder le README technique |
 
@@ -416,7 +416,7 @@ Document solide et précis ; vérifié sur 13 points (modules, cycle de vie, th�
 - Table des tarifs et scores vérifiée ligne à ligne contre `lib/usage-strategy.js` : cohérente (GLM Flash OrcaRouter 0,075/0,25 ; Qwen 0,15/0,47 ; DeepSeek 0,15/0,60 et 0,30/1,20 en heures pleines ; Luna 0,20/1,20 ; Gemini 0,75/3,75 ; Muse 1,25/4,25 ; RunInfra 0,10/0,40 ; heures pleines 01–04/06–10 UTC ; promotion Gemini jusqu'au 31/12/2026). C'est le document le plus technique et le mieux aligné sur le code.
 - Nuance : « deux groupes à suivre » et « Antigravity possède deux groupes » sont les seules affirmations fausses depuis 0.2.0.
 
-### 5.4 docs/maintenance.md et docs/validation-0.2.0.md
+### 5.4 docs/maintenance.md et docs/validations/validation-0.2.0.md
 
 - `maintenance.md` est cohérent (commandes, fixtures, verrous Claude, diagnostic, packaging). Il documente la correction Grok 0.2.1 (`docs/maintenance.md:55`) alors qu'il n'y a pas de `validation-0.2.1.md`.
 - `validation-0.2.0.md` annonce « 133 tests unitaires » ; le décompte statique actuel est de 132 sites `test(` dont des tests générés en boucle. Le chiffre exact ne peut être confirmé que par `npm test` (couvert par `task-3`) ; à défaut, le document devrait préciser la commande et la date pour être reproductible. Il ne couvre pas 0.2.1, alors que le README et le CHANGELOG mentionnent des vérifications réelles 0.2.1.

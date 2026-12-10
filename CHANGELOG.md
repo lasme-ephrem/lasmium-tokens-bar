@@ -1,5 +1,41 @@
 # Historique des versions
 
+## 0.6.25 — 10 décembre 2026
+
+Version **Claude intelligent et nettoyage** : le forfait Claude suit le compte
+(Pro ↔ Max), et le projet est allégé de son code mort et mieux rangé. Les
+connexions et leurs réglages sont inchangés.
+
+### Claude : le forfait suit le compte
+
+- Quand tu passes de Max à Pro (ou l'inverse, ou de Max 5x à Max 20x), Lasmium
+  TOKENS-HUB le voit sans reconnexion : le forfait du compte est relu avec le
+  même jeton Claude Code (`api/oauth/profile`, comme Claude Code lui-même), au
+  plus toutes les 15 minutes et aussitôt que les fenêtres de quota changent de
+  forme (Hebdo Fable qui apparaît ou disparaît). Le nom du forfait de la fiche et
+  les quotas affichés sont ceux du forfait actuel ; un avis « Forfait passé de
+  Max 5x à Pro · vérifie le prix dans la fiche » reste visible 14 jours (le prix
+  est saisi à la main, il n'est jamais modifié).
+- Claude déconnecté après un changement de forfait (la connexion est souvent
+  révoquée) : le forfait connu localement par Claude Code est comparé au dernier
+  relevé ; un relevé d'un autre forfait est retiré au lieu d'être présenté comme
+  actuel (cas réel : un relevé Max avec Hebdo Fable affiché pour un compte Pro).
+- Toujours sans passer par le site claude.ai : la connexion reste celle de
+  Claude Code sur ton abonnement.
+
+### Nettoyage
+
+- Code mort retiré : lecteur web de claude.ai (Claude passe par Claude Code
+  depuis la 0.6.8), garde des fenêtres de connexion intégrées (plus aucune
+  fenêtre de ce type depuis le retrait d'OrcaRouter et d'Ollama), chaînes de
+  stratégies de repli, instance de lecture Claude jamais utilisée, 15 règles CSS
+  de l'ancienne barre du haut, deux fonctions du renderer.
+- Rangement : fixtures de connecteurs dans `tests/fixtures/connectors/`, aides
+  de test dans `tests/support/`, chargement du canary dans `scripts/`,
+  validations par version dans `docs/validations/`, README ramené à l'essentiel
+  (l'historique est ici), `.zcode/` et `.claude/` ignorés par Git.
+- Documentation remise à jour (SECURITY, PRIVACY, architecture, maintenance).
+
 ## 0.6.24 — 6 décembre 2026
 
 Version **corrective** : OpenCode Go — une fenêtre épuisée bloque le service.
@@ -510,7 +546,7 @@ workflow de release ; toutes les fonctionnalités 0.6.5 sont conservées.
 - Validation Windows : 352 tests, lint et les trois smoke tests Electron verts sur
   une session interactive ; essai à blanc du workflow de release réussi sur GitHub.
 - Flux réel 0.6.5 → 0.6.6 validé : détection, installation et relance avec `data/`
-  conservé ([validation-0.6.6.md](docs/validation-0.6.6.md)).
+  conservé ([validation-0.6.6.md](docs/validations/validation-0.6.6.md)).
 
 ## 0.6.5 — 4 novembre 2026
 
@@ -708,7 +744,7 @@ Widget vertical complet : toutes les informations de chaque fournisseur sont vis
 ### Qualité
 
 - Smokes réécrits pour le widget vertical : toutes les fenêtres (Claude 3, Antigravity 5), Ollama Free + crédits, soldes multi-devises, aucune information masquée, taille 360×660 sans défilement, défilement fin à 320 px ; libellé groupé (`Gemini · Hebdo`, `Grok / Bot / Cursor · Hebdo`) ; smoke Claude stabilisé (transport simulé avant écriture des credentials, 20 tentatives).
-- `docs/validation-0.3.6.md` ; contrat UI mis à jour.
+- `docs/validations/validation-0.3.6.md` ; contrat UI mis à jour.
 
 ## 0.3.5 — 4 novembre 2026
 
@@ -723,7 +759,7 @@ Lisibilité des quotas et identité visuelle : segmentation explicite des abonne
 
 ### Qualité
 
-- Tests adaptés aux libellés (Hebdo/Horaire/Hebdo Fable/Hebdo Argon), aux chips de statut et à la police embarquée ; smokes Electron rejoués, widget compact mesuré (10 lignes, sans défilement). Voir [docs/validation-0.3.5.md](docs/validation-0.3.5.md).
+- Tests adaptés aux libellés (Hebdo/Horaire/Hebdo Fable/Hebdo Argon), aux chips de statut et à la police embarquée ; smokes Electron rejoués, widget compact mesuré (10 lignes, sans défilement). Voir [docs/validations/validation-0.3.5.md](docs/validations/validation-0.3.5.md).
 
 ## 0.3.4 — 4 novembre 2026
 
@@ -739,7 +775,7 @@ Simplification produit demandée : suppression de la fonctionnalité de recomman
 ### Qualité et documentation
 
 - Tests supprimés/adaptés : `tests/usage-strategy.test.cjs` retiré, tests de migration (suppression de `strategy`), d’export (sans `strategy`), de sécurité et de qualité mis à jour ; smokes réécrits pour vérifier l’absence de recommandations et le widget compact 360 × 520 (10 lignes visibles sans défilement, icônes 20 px, défilement fin par redimensionnement).
-- Documentation : README, `docs/architecture.md`, `docs/maintenance.md` mis à jour ; nouveau [docs/validation-0.3.4.md](docs/validation-0.3.4.md).
+- Documentation : README, `docs/architecture.md`, `docs/maintenance.md` mis à jour ; nouveau [docs/validations/validation-0.3.4.md](docs/validations/validation-0.3.4.md).
 
 ## 0.3.3 — 4 novembre 2026
 
@@ -755,7 +791,7 @@ Correctif de la connexion Claude : elle ne reste plus bloquée sur un relevé an
 ### Qualité
 
 - Tests : matrice de décision du repli (relevé absent/périmé/frais × codes d’erreur), seuil exact de 10 minutes, option `allowStale` (> 45 minutes) et non-régression du mode Desktop normal.
-- Documentation : README et `docs/architecture.md` précisent la règle de bascule et l’affichage des relevés Desktop anciens ; nouveau [docs/validation-0.3.3.md](docs/validation-0.3.3.md).
+- Documentation : README et `docs/architecture.md` précisent la règle de bascule et l’affichage des relevés Desktop anciens ; nouveau [docs/validations/validation-0.3.3.md](docs/validations/validation-0.3.3.md).
 
 ## 0.3.2 — 4 novembre 2026
 
@@ -770,7 +806,7 @@ Correctif des connexions Ollama, OrcaRouter et OpenRouter, constatées cassées 
 ### Qualité
 
 - Tests ajoutés : nouvelle page Ollama (fixture sanitisée, compteurs, cas négatifs), vérification Orca sans fenêtre et matrice de choix de référence, découvert OpenRouter réel et rejet des incohérences.
-- `npm test`, `npm run verify`, les trois smoke tests Electron et `npm run doctor` sont rejoués ; détails et limites dans [docs/validation-0.3.2.md](docs/validation-0.3.2.md).
+- `npm test`, `npm run verify`, les trois smoke tests Electron et `npm run doctor` sont rejoués ; détails et limites dans [docs/validations/validation-0.3.2.md](docs/validations/validation-0.3.2.md).
 
 ## 0.3.1 — 3 novembre 2026
 
@@ -790,7 +826,7 @@ Correctif ciblé des connexions Claude et Antigravity, constatées cassées apr�
 ### Qualité
 
 - Tests ajoutés : profils Claude-Data (lecture, observateur, ancienneté), ports Antigravity par PID et erreurs typées, distinction `auth-rate-limit`/`rate-limit`, cooldown de renouvellement non contourné au réveil, décision et consigne du repli Claude Desktop.
-- `npm test` : **238 tests**, `npm run verify` : 69 fichiers, `npm run doctor` : Claude Desktop et Antigravity détectés sur machine réelle ; smokes Electron rejoués (voir [docs/validation-0.3.1.md](docs/validation-0.3.1.md)).
+- `npm test` : **238 tests**, `npm run verify` : 69 fichiers, `npm run doctor` : Claude Desktop et Antigravity détectés sur machine réelle ; smokes Electron rejoués (voir [docs/validations/validation-0.3.1.md](docs/validations/validation-0.3.1.md)).
 
 ## 0.3.0 — 3 novembre 2026
 
@@ -840,7 +876,7 @@ Version de refonte : fiabilité des connexions, sécurité du processus et des s
 - README réécrit pour la 0.3.0 (utilisation, dix fournisseurs, comportement des connexions, interface accessible, confidentialité, commandes réelles, CI, limites honnêtes).
 - `docs/architecture.md` mis à jour : stockage et migrations, sécurité des fenêtres, allowlist, ACL, purge, sessions par pipe CDP, cooldowns, sessions Ollama/Orca, 24 canaux IPC, thème système.
 - `docs/ordre-consommation.md` corrigé : trois réserves Antigravity (Gemini, Claude/GPT, Argon), priorité Argon, profil de coût aligné sur le cache lu (écriture exclue).
-- Nouveau `docs/validation-0.3.0.md` (résultats réels datés, emplacements smoke à compléter) ; `renderer/CONTRAT-UI.md` documente le contrat d’interface de la refonte.
+- Nouveau `docs/validations/validation-0.3.0.md` (résultats réels datés, emplacements smoke à compléter) ; `renderer/CONTRAT-UI.md` documente le contrat d’interface de la refonte.
 
 ## 0.2.1 — 17 octobre 2026
 

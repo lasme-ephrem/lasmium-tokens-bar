@@ -524,6 +524,7 @@ function claudeConnectionBody(provider) {
   // Un échec de connexion alors que Claude n'est pas (ou plus) suivi reste
   // affiché : c'est la seule explication de l'absence de connexion.
   const failedConnection = provider.accountConnection?.status === 'error' ? provider.accountConnection.message : '';
+  const planNotice = claudePlanNotice(provider);
   const message = status === 'busy' ? provider.accountConnection.message
     : (status === 'waiting' || status === 'reconnect') ? provider.error
       : failedConnection;
@@ -540,6 +541,7 @@ function claudeConnectionBody(provider) {
     : `<button type="button" class="primary" data-action="claude-enable-live"${status === 'busy' ? ' disabled' : ''}>`
       + 'Connecter Claude</button>';
   return headline
+    + `${planNotice ? `<p class="connection-note">${escapeHtml(planNotice)}</p>` : ''}`
     + `${status === 'disconnected' || status === 'reconnect'
       ? `<p class="connection-note">${escapeHtml(provider.connector.instructions)}</p>` : ''}`
     + `${message ? `<p class="${status === 'reconnect' || (status === 'disconnected' && failedConnection) ? 'form-error' : 'connection-note'}" role="status">`

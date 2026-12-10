@@ -4,9 +4,9 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { parseResponse } = require('../lib/connectors.cjs');
 const { validateSnapshot } = require('../lib/connector-contract.cjs');
-const { loadFixtures, replayFixture, compareFixture } = require('../lib/connector-replay.cjs');
+const { loadFixtures, replayFixture, compareFixture } = require('./support/connector-replay.cjs');
 
-const FIXTURES = path.join(__dirname, '..', 'fixtures', 'connectors');
+const FIXTURES = path.join(__dirname, 'fixtures', 'connectors');
 
 test('les réponses HTTP enregistrées sont rejouées et validées par le contrat', async () => {
   const fixtures = await loadFixtures(FIXTURES);

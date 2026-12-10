@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const {
   ERROR_CODES, normalizeCode, stateForCode, validateSnapshot, assertSnapshot,
   strategyFor, healthSuccess, healthFailure, isStale, publicHealth,
-  breakerOpen, strategyChainFor, fallbackStrategyFor,
+  breakerOpen,
 } = require('../lib/connector-contract.cjs');
 
 const NOW = Date.parse('2026-11-04T02:00:00.000Z');
@@ -103,7 +103,7 @@ test('la fraîcheur est calculée sur la date du relevé, pas sur la tentative',
 
 test('la stratégie reflète la session réellement utilisée', () => {
   assert.equal(strategyFor({ id: 'claude', accountSession: { kind: 'claude-live-local' } }), 'claude-direct');
-  assert.equal(strategyFor({ id: 'claude', accountSession: { kind: 'claude-desktop-local' } }), 'claude-desktop');
+  assert.equal(strategyFor({ id: 'claude' }), 'claude-direct', 'Claude n’a plus qu’une lecture : Claude Code');
   assert.equal(strategyFor({ id: 'openai' }, {}), 'openai-codex');
   assert.equal(strategyFor({ id: 'openrouter' }, { openrouter: { mode: 'api' } }), 'api-key');
   assert.equal(strategyFor({ id: 'zai' }, { zai: { mode: 'account', browserAccount: true } }), 'browser-session');
@@ -129,13 +129,4 @@ test('le disjoncteur espace les erreurs transitoires mais jamais l’authentific
   const auth = healthFailure(null, { providerId: 'x', error: Object.assign(new Error('Session expirée.'), { code: 'auth-invalid' }), now: NOW });
   assert.equal(auth.error.retryAt, null);
   assert.equal(breakerOpen(auth, NOW + 1000), false);
-});
-
-test('les chaînes de stratégies déclarent le repli sans l’inventer', () => {
-  assert.deepEqual(strategyChainFor({ id: 'claude' }, {}), ['claude-direct', 'claude-desktop']);
-  assert.deepEqual(strategyChainFor({ id: 'openai' }, {}), ['openai-codex']);
-  assert.equal(fallbackStrategyFor({ id: 'claude' }, 'claude-direct', {}), 'claude-desktop');
-  assert.equal(fallbackStrategyFor({ id: 'claude' }, 'claude-desktop', {}), null);
-  assert.deepEqual(strategyChainFor({ id: 'zai' }, { zai: { browserAccount: true } }), ['browser-session']);
-  assert.deepEqual(strategyChainFor({ id: 'openrouter' }, { openrouter: { mode: 'api' } }), ['api-key']);
 });

@@ -17,6 +17,7 @@ const root = path.resolve(__dirname, '..');
 const results = path.join(root, 'test-results');
 const TOKEN_URL = 'https://platform.claude.com/v1/oauth/token';
 const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage';
+const PROFILE_URL = 'https://api.anthropic.com/api/oauth/profile';
 const MINUTE = 60000;
 let desktop;
 
@@ -109,7 +110,8 @@ async function fakeClaudeCode(options) {
   }, options);
 }
 
-async function patchFetch(mode) {
+// `plan` : profil du compte (par défaut Max 5x) ; `fable: false` retire la limite Fable (forfait Pro).
+async function patchFetch(mode, { plan = 'claude_max', tier = 'default_claude_max_5x', fable = true } = {}) {
   await desktop.evaluate(({ session }, data) => {
     globalThis.__claudeRequests = globalThis.__claudeRequests || { token: 0, usage: 0 };
     session.defaultSession.fetch = async (url, _options) => {
@@ -131,13 +133,18 @@ async function patchFetch(mode) {
           json: async () => ({
             five_hour: { utilization: 9, resets_at: '2099-09-30T11:00:00Z' },
             seven_day: { utilization: 42, resets_at: '2099-10-07T08:00:00Z' },
-            limits: [{ display_name: 'Fable', percent: 31, resets_at: '2099-10-07T08:00:00Z' }],
+            limits: data.fable ? [{ display_name: 'Fable', percent: 31, resets_at: '2099-10-07T08:00:00Z' }] : [],
           }),
         };
       }
+      if (target === data.profileUrl) {
+        globalThis.__claudeRequests.profile = (globalThis.__claudeRequests.profile || 0) + 1;
+        if (data.mode === 'offline') throw new Error('Claude smoke offline');
+        return { ok: true, status: 200, json: async () => ({ organization: { organization_type: data.plan, rate_limit_tier: data.tier } }) };
+      }
       throw new Error(`Unexpected Claude endpoint: ${target}`);
     };
-  }, { mode, tokenUrl: TOKEN_URL, usageUrl: USAGE_URL });
+  }, { mode, tokenUrl: TOKEN_URL, usageUrl: USAGE_URL, profileUrl: PROFILE_URL, plan, tier, fable });
 }
 
 // Horloge décalée dans le processus principal pour franchir la cadence de
@@ -197,7 +204,8 @@ async function main() {
   await page.locator('[data-action="claude-enable-live"]').click();
   await page.waitForFunction(() => state.providers.find(p => p.id === 'claude').snapshot?.quotaWindows?.length === 3);
   const connected = claudeOf(await page.evaluate(() => window.lasmium.getState()));
-  assert.deepEqual(connected.accountSession, { kind: 'claude-live-local', plan: 'Max', email: 'smoke@example.test' });
+  assert.deepEqual(connected.accountSession, { kind: 'claude-live-local', plan: 'Max', planKey: 'max:5x', email: 'smoke@example.test' });
+  assert.equal(connected.snapshot.plan.key, 'max', 'le forfait est lu avec le relevé');
   assert.equal(connected.plan, 'Max', 'le forfait est renseigné depuis Claude Code');
   assert.equal(connected.error, null);
   assert.deepEqual(connected.snapshot.quotaWindows.map(w => [w.label, w.remaining]), [['5 heures', 91], ['Semaine', 58], ['Fable · Semaine', 69]]);
@@ -301,6 +309,34 @@ async function main() {
   await resetMainClock();
 
   // ------------------------------------------------------------------ *
+  // 4 ter. Changement de forfait Max → Pro puis retour à Max : le forfait, les
+  //        fenêtres (Hebdo Fable) et l'avis suivent le compte sans reconnexion.
+  // ------------------------------------------------------------------ *
+  await setMainClockOffset(70 * MINUTE);
+  await patchFetch('success', { plan: 'claude_pro', tier: 'default_claude_ai', fable: false });
+  const asPro = claudeOf(await page.evaluate(() => window.lasmium.verifyAccount('claude')));
+  assert.equal(asPro.plan, 'Pro');
+  assert.equal(asPro.accountSession.planKey, 'pro');
+  assert.deepEqual(asPro.snapshot.quotaWindows.map(w => w.label), ['5 heures', 'Semaine'], 'plus de limite Fable avec Pro');
+  assert.deepEqual([asPro.planChange.from, asPro.planChange.to], ['Max 5x', 'Pro']);
+  const proCard = await page.locator('.card:has([data-open="claude"])').innerText();
+  assert.match(proCard, /Forfait passé de Max 5x à Pro · vérifie le prix dans la fiche\./);
+  assert.match(proCard, /Hebdo Fable : non incluse avec Pro\./);
+  await setMainClockOffset(140 * MINUTE);
+  await patchFetch('success', { plan: 'claude_max', tier: 'default_claude_max_20x', fable: true });
+  const backToMax = claudeOf(await page.evaluate(() => window.lasmium.verifyAccount('claude')));
+  assert.equal(backToMax.plan, 'Max');
+  assert.equal(backToMax.accountSession.planKey, 'max:20x');
+  assert.ok(backToMax.snapshot.quotaWindows.some(w => w.label === 'Fable · Semaine'), 'Hebdo Fable revient avec Max');
+  assert.deepEqual([backToMax.planChange.from, backToMax.planChange.to], ['Pro', 'Max 20x']);
+  assert.doesNotMatch(await page.locator('.card:has([data-open="claude"])').innerText(), /non incluse avec Pro/);
+  // Jamais par le site : aucune requête vers claude.ai, seulement les points d'accès Anthropic de Claude Code.
+  const planRequests = await desktop.evaluate(() => globalThis.__claudeRequests);
+  assert.ok(planRequests.profile >= 3, 'le forfait est lu au profil du compte');
+  await resetMainClock();
+  await patchFetch('success');
+
+  // ------------------------------------------------------------------ *
   // 5. Arrêt du suivi puis connexion qui n'aboutit pas : message clair et
   //    bouton « Connecter Claude », dernières valeurs effacées de la fiche.
   // ------------------------------------------------------------------ *
@@ -322,7 +358,7 @@ async function main() {
   const requests = await desktop.evaluate(() => globalThis.__claudeRequests);
   assert.ok(requests.usage >= 3, 'lectures initiales, panne et reprise doivent avoir appelé le service');
   await desktop.close(); desktop = null;
-  console.log('PASS: Connecter Claude en un clic (statut, jeton refusé, connexion officielle, renouvellement en arrière-plan par Claude Code sans bannière, lecture Horaire/Hebdo/Hebdo Fable, forfait Max), Claude Code lancé sans clé API ni jeton longue durée, migration claude-desktop-local, redémarrage, panne + prochain essai automatique + reprise (message unique), auth-rate-limit sans mention Desktop ni reconnexion, connexion non aboutie avec message clair, aucun jeton persisté dans Lasmium TOKENS-HUB.');
+  console.log('PASS: Connecter Claude en un clic (statut, jeton refusé, connexion officielle, renouvellement en arrière-plan par Claude Code sans bannière, changement de forfait Max → Pro → Max suivi sans reconnexion, lecture Horaire/Hebdo/Hebdo Fable, forfait Max), Claude Code lancé sans clé API ni jeton longue durée, migration claude-desktop-local, redémarrage, panne + prochain essai automatique + reprise (message unique), auth-rate-limit sans mention Desktop ni reconnexion, connexion non aboutie avec message clair, aucun jeton persisté dans Lasmium TOKENS-HUB.');
 }
 
 // Un smoke en échec se termine toujours : fermeture d'Electron bornée à 15 s,

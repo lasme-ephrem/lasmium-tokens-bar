@@ -7,7 +7,7 @@
 
 const fsDefault = require('node:fs/promises');
 const pathDefault = require('node:path');
-const { validateSnapshot } = require('./connector-contract.cjs');
+const { validateSnapshot } = require('../../lib/connector-contract.cjs');
 
 async function loadFixtures(dir, { fs = fsDefault, path = pathDefault } = {}) {
   let names;

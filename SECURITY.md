@@ -9,7 +9,7 @@ manière de signaler une vulnérabilité.
 
 | Version | Support sécurité |
 | --- | --- |
-| 0.6.x (branche `main`) | oui — dernière version publiée : 0.6.21 |
+| 0.6.x (branche `main`) | oui — dernière version publiée : 0.6.25 |
 | 0.5.x et antérieures | non — mettre à jour vers la dernière version |
 
 Les correctifs de sécurité sont livrés dans la dernière version ; il n'existe
@@ -91,7 +91,7 @@ un utilisateur légitime qui contrôle sa session et son dossier de données.
 | --- | --- | --- |
 | `credentials.json` | fuite de clés API | chiffrement DPAPI, fichier séparé de l'état, jamais exporté ni renvoyé au renderer, ACL du dossier de données |
 | `state.json` / historique | lecture d'habitudes d'usage | ACL du dossier, pas de secret, purge des sauvegardes et plafond de 20 000 relevés |
-| Fenêtres de connexion | injection de contenu distant, hameçonnage | `sandbox`, `contextIsolation`, pas de `nodeIntegration`, `devTools:false`, allowlist d'origines, popups limités, permissions refusées |
+| Fenêtres de l'application | injection de contenu distant, hameçonnage | `sandbox`, `contextIsolation`, pas de `nodeIntegration`, `devTools:false`, navigation et popups refusés, permissions refusées ; les connexions aux comptes se font dans Chrome ou Edge, jamais dans une fenêtre de l'application |
 | Renderer de l'interface | XSS par donnée de fournisseur | CSP sans `unsafe-eval` ni script inline, échappement HTML centralisé, échappement des libellés distants, `connect-src 'self'` |
 | IPC (`preload.cjs` → `main.cjs`) | appel d'actions privilégiées | surface explicite de 27 méthodes `invoke` (plus l'abonnement `state:changed`), canaux littéraux, filtre frame principale + URL exacte, validation des charges utiles dans `lib/domain.cjs` (`validatePatch`, `manualSnapshot`) et des relevés dans `lib/connector-contract.cjs` |
 | Sessions navigateur | vol de cookies | profils/partitions isolés par fournisseur, pipe local, pas de port TCP, `clearStorageData` à la déconnexion et à l'effacement |
@@ -130,7 +130,7 @@ un utilisateur légitime qui contrôle sa session et son dossier de données.
   publiques de `lib/`) ; seules les clés publiques sont versionnées.
 - **Tests de sécurité** : `tests/security.test.cjs`, `tests/window-security.test.cjs`,
   `tests/privacy-export.test.cjs` et `tests/quality.test.cjs` couvrent
-  l'absence de port de débogage, l'allowlist, la CSP, l'export nettoyé, l'ACL,
+  l'absence de port de débogage, le refus de navigation, la CSP, l'export nettoyé, l'ACL,
   la purge conditionnelle, l'absence de télémétrie et l'absence de secrets ;
   `tests/update-manifest.test.cjs`, `tests/updater.test.cjs`,
   `tests/zip-extract.test.cjs`, `tests/update-install.test.cjs` et
@@ -250,12 +250,12 @@ les tests destructifs contre des services tiers ne sont pas autorisés.
   0.6.5 corrigent successivement l'extraction, le staging et le lancement du
   script ; la 0.6.5 est la première version dont l'auto-update est opérationnel
   de bout en bout. Détail : [`docs/updates.md`](docs/updates.md) et
-  [`docs/validation-0.6.5.md`](docs/validation-0.6.5.md).
+  [`docs/validations/validation-0.6.5.md`](docs/validations/validation-0.6.5.md).
 - 2026-11 (version 0.5.0) : packs de connecteurs JSON signés Ed25519 (refus des
   downgrades, des endpoints HTTP et des packs altérés), validation des relevés
   par contrat et disjoncteur, sauvegardes rotatives de `state.json`, bundle de
   diagnostic et journal local sans secret. Détail :
-  [`docs/validation-0.5.0.md`](docs/validation-0.5.0.md) et
+  [`docs/validations/validation-0.5.0.md`](docs/validations/validation-0.5.0.md) et
   [`docs/runbook-connectors.md`](docs/runbook-connectors.md).
 - 2026-11 (version 0.3.0) : suppression de tout port CDP TCP pour les lecteurs de
   comptes (`--remote-debugging-pipe`), allowlist d'origines pour les fenêtres de

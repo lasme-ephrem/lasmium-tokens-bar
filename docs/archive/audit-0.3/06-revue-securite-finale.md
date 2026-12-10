@@ -143,7 +143,7 @@ La purge des `.tmp` ne couvre que le dossier de données (`window-security.cjs:1
 | I-4 | `readOrcaAccountRef` exécute un script dans la page distante pour lire des identifiants **numériques** ; origine vérifiée avant/après | `main.cjs:357-366` ; inchangé depuis 0.2.1, validé par l'audit initial |
 | I-5 | `state.json` et l'export ne sont pas chiffrés au repos | `PRIVACY.md` §6/§10 ; ACL + BitLocker recommandé |
 | I-6 | Fichier `test-results/` et `dist/.../data` locaux contiennent des artefacts de développement (profils, journaux) | `gitignore` couvre ; `package:release` crée un dossier neuf sans données (`scripts/package.cjs:9-12`) ; ne jamais distribuer `dist/ProvidersBar-win32-x64/data` |
-| I-7 | Documentation : `README.md` ne référence pas encore `PRIVACY.md`/`SECURITY.md` ; CHANGELOG 0.3.0 et `docs/validation-0.3.0.md` sont présents | Condition documentaire C-3 |
+| I-7 | Documentation : `README.md` ne référence pas encore `PRIVACY.md`/`SECURITY.md` ; CHANGELOG 0.3.0 et `docs/validations/validation-0.3.0.md` sont présents | Condition documentaire C-3 |
 | I-8 | Le renouvellement OAuth Claude réécrit le fichier officiel de Claude Code (verrous + écriture atomique), sans copie dans ProvidersBar | `lib/claude-connection.cjs:50-83` ; documenté PRIVACY §4 |
 
 ### Points positifs confirmés (non exhaustif)
@@ -163,7 +163,7 @@ Le code est **GO**. Les conditions suivantes sont **documentaires ou de processu
 
 1. **C-1 — Electron :** épingler exactement `44.10.2` dans `package.json` (le lockfile le fait déjà) **ou** justifier la plage `^` ; exécuter `npm audit` complet avant la release (0 aujourd'hui).
 2. **C-2 — Données :** ne jamais publier `dist/ProvidersBar-win32-x64/data/`, `.local/` ni `test-results/` ; construire la release propre via `npm run package:release` (dossier neuf, sans données).
-3. **C-3 — Documentation :** ajouter les liens `PRIVACY.md`/`SECURITY.md` dans `README.md` (section Documentation/Données) ; conserver `docs/validation-0.3.0.md` et l'entrée CHANGELOG 0.3.0 (présents à la revue).
+3. **C-3 — Documentation :** ajouter les liens `PRIVACY.md`/`SECURITY.md` dans `README.md` (section Documentation/Données) ; conserver `docs/validations/validation-0.3.0.md` et l'entrée CHANGELOG 0.3.0 (présents à la revue).
 4. **C-4 — Notes de release :** rappeler (a) binaire non signé, (b) dossier `data/` à ne pas partager et à protéger (BitLocker/ACL), (c) limite malware même utilisateur, (d) mode diagnostic explicite et à refermer après usage.
 5. **C-5 — Publication :** vérifier que `PRIVACY.md` et `SECURITY.md` sont bien présents à la racine au moment du build (ils sont embarqués conditionnellement) et que la CI est verte sur `refonte/pro`.
 

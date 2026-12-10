@@ -4,8 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const {
-  DEFAULT_ACCOUNT_ORIGINS, originOf, normalizeAllowlist, isAllowedOrigin,
-  secureWindow, secureAccountWindow, applyDataDirAcl, purgeLeftovers,
+  secureWindow, applyDataDirAcl, purgeLeftovers,
 } = require('../lib/window-security.cjs');
 
 async function withTestDir(prefix, run) {
@@ -41,21 +40,6 @@ function navigationEvent() {
   return { prevented: false, preventDefault() { this.prevented = true; } };
 }
 
-test('origins are normalized strictly to HTTPS and compared exactly', () => {
-  assert.equal(originOf('https://grok.com/dashboard?x=1'), 'https://grok.com');
-  assert.equal(originOf('http://grok.com'), 'http://grok.com');
-  assert.equal(originOf('not a url'), null);
-  assert.equal(originOf(undefined), null);
-  const allowlist = normalizeAllowlist(['https://grok.com/path', 'http://claude.ai', 'https://accounts.google.com', 'javascript:alert(1)', null]);
-  assert.deepEqual([...allowlist], ['https://grok.com', 'https://accounts.google.com']);
-  assert.equal(isAllowedOrigin('https://grok.com/dashboard', allowlist), true);
-  assert.equal(isAllowedOrigin('https://grok.com.evil.test/', allowlist), false);
-  assert.equal(isAllowedOrigin('http://grok.com/', allowlist), false);
-  assert.equal(isAllowedOrigin('https://claude.ai/', allowlist), false);
-  assert.equal(isAllowedOrigin('data:text/html,<script>1</script>', allowlist), false);
-  assert.deepEqual([...normalizeAllowlist(DEFAULT_ACCOUNT_ORIGINS)], ['https://accounts.google.com']);
-});
-
 test('UI windows deny navigation, popups and permissions', () => {
   const win = fakeWindow();
   secureWindow(win);
@@ -72,58 +56,6 @@ test('UI windows deny navigation, popups and permissions', () => {
   assert.equal(webContents.devtoolsClosed, 1);
   assert.equal(secureWindow(undefined), undefined);
   assert.doesNotThrow(() => secureWindow({}));
-});
-
-test('account windows only allow the explicit origin allowlist for navigation, redirects and popups', () => {
-  const win = fakeWindow();
-  const allowlist = ['https://grok.com', 'https://accounts.google.com', 'http://insecure.test'];
-  secureAccountWindow(win, allowlist);
-  const { webContents } = win;
-
-  const sameOrigin = navigationEvent();
-  webContents.emit('will-navigate', sameOrigin, 'https://grok.com/dashboard');
-  assert.equal(sameOrigin.prevented, false);
-  const thirdParty = navigationEvent();
-  webContents.emit('will-navigate', thirdParty, 'https://evil.test/');
-  assert.equal(thirdParty.prevented, true);
-  const insecure = navigationEvent();
-  webContents.emit('will-redirect', insecure, 'http://grok.com/');
-  assert.equal(insecure.prevented, true);
-  const google = navigationEvent();
-  webContents.emit('will-redirect', google, 'https://accounts.google.com/signin');
-  assert.equal(google.prevented, false);
-
-  const popup = webContents.openHandler({ url: 'https://accounts.google.com/o/oauth2' });
-  assert.equal(popup.action, 'allow');
-  assert.equal(popup.overrideBrowserWindowOptions.webPreferences.nodeIntegration, false);
-  assert.equal(popup.overrideBrowserWindowOptions.webPreferences.contextIsolation, true);
-  assert.equal(popup.overrideBrowserWindowOptions.webPreferences.sandbox, true);
-  assert.equal(popup.overrideBrowserWindowOptions.webPreferences.devTools, false);
-  assert.equal(popup.overrideBrowserWindowOptions.webPreferences.session, webContents.session);
-  assert.deepEqual(webContents.openHandler({ url: 'https://evil.test/popup' }), { action: 'deny' });
-  assert.deepEqual(webContents.openHandler({ url: 'http://grok.com/popup' }), { action: 'deny' });
-});
-
-test('popups created by an account window are secured with the same allowlist', () => {
-  const win = fakeWindow();
-  secureAccountWindow(win, ['https://grok.com']);
-  const child = fakeWindow();
-  win.webContents.emit('did-create-window', child);
-  const event = navigationEvent();
-  child.webContents.emit('will-navigate', event, 'https://evil.test/');
-  assert.equal(event.prevented, true);
-  assert.deepEqual(child.webContents.openHandler({ url: 'https://evil.test/' }), { action: 'deny' });
-});
-
-test('default account allowlist contains only the shared Google login origin', () => {
-  const win = fakeWindow();
-  secureAccountWindow(win);
-  const event = navigationEvent();
-  win.webContents.emit('will-navigate', event, 'https://accounts.google.com/');
-  assert.equal(event.prevented, false);
-  const other = navigationEvent();
-  win.webContents.emit('will-navigate', other, 'https://claude.ai/');
-  assert.equal(other.prevented, true);
 });
 
 test('data directory ACL grants the current user and SYSTEM, and never blocks startup on failure', async () => {

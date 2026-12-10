@@ -2,223 +2,9 @@
 
 Application desktop Windows pour suivre les abonnements, quotas et crédits de **onze fournisseurs d’IA**. Un tableau de bord et un widget dans la zone de notification regroupent les abonnements et les API avec leurs ressources restantes et leurs dates de réinitialisation.
 
-**Version 0.6.24 — 6 décembre 2026 :** version **corrective** : chez OpenCode Go, une fenêtre épuisée bloque le service (mois > semaine > 5 h) ; la carte affiche « Épuisé » et « Bloqué · limite … atteinte » au lieu de « Suffisant ». Détails dans [CHANGELOG.md](CHANGELOG.md).
+**Version 0.6.25 — 10 décembre 2026 :** **Claude intelligent** : le forfait Claude suit le compte (Pro ↔ Max, quotas et Hebdo Fable inclus) sans reconnexion, et le projet est nettoyé de son code mort et mieux rangé. Détails dans [CHANGELOG.md](CHANGELOG.md).
 
-**Version 0.6.23 — 5 décembre 2026 :** version **corrective** : GitHub Copilot et Mistral Vibe lisent leur compteur mensuel réel (crédits IA, allocation Vibe), OpenCode Go passe à une clé API (seule source de pourcentages réels), et la course « fenêtre fermée » après connexion est corrigée. Détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.22 — 5 décembre 2026 :** **abonnements** : Ollama est retiré (fiche, historique, session et profil effacés au démarrage après une sauvegarde) ; **OpenCode Go**, **GitHub Copilot** et **Mistral Vibe** rejoignent les abonnements (onze fournisseurs). Détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.21 — 24 novembre 2026 :** version **corrective** : les cartes API n'affichent plus le solde en dollars comme un pourcentage. Détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.20 — 24 novembre 2026 :** version **corrective** : plus de fenêtre PowerShell après une mise à jour, et Lasmium ne s'arrête plus si une console est fermée. Détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.19 — 24 novembre 2026 :** version **corrective** : Antigravity 2.34 est de nouveau lu (jeton du service local lu dans son fichier de découverte) ; **RunInfra devient RightNow** (nom, logo officiel, adresse `api.rightnowai.co`, même clé et même historique). Détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.18 — 18 novembre 2026 :** version **corrective** : après « Connecter Claude », le message de connexion n'est plus remplacé par « Relevé Claude récupéré. ». Détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.17 — 17 novembre 2026 :** **retrait d'OrcaRouter** : le fournisseur n'est plus suivi (neuf fournisseurs) ; sa fiche, son historique, sa session et son profil Chrome sont effacés au premier démarrage, après une sauvegarde de l'état. Détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.16 — 14 novembre 2026 :** version **corrective** : Grok est de nouveau lu (limites SuperGrok et Grok Bot distinctes, affichées en texte depuis le 12 novembre). Détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.15 — 8 novembre 2026 :** version **corrective** : la connexion OrcaRouter s'ouvre dans Chrome ou Edge (GitHub, Google, Microsoft ou e-mail), comme pour Ollama, au lieu d'une fenêtre intégrée qui bloquait les liens et se fermait seule. Détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.14 — 7 novembre 2026 :** version **corrective** : la connexion Claude est renouvelée seule en arrière-plan par Claude Code (plus besoin de taper `claude` dans un terminal) et Ollama est de nouveau lu depuis son nouveau tableau de bord. Détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.13 — 5 novembre 2026 :** version **corrective** : l'icône Lasmium de la barre des tâches est donnée par l'application elle-même, sans dépendre du cache d'icônes de Windows. Détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.12 — 5 novembre 2026 :** version **corrective** : l'exécutable, la barre des tâches, le menu Démarrer et l'installeur affichent la marque Lasmium « L » au lieu de l'ancienne icône ProvidersBar. Détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.11 — 5 novembre 2026 :** **installation et finitions** : installeur Windows (par utilisateur, sans administrateur), lancement au démarrage de Windows, icône Lasmium sur l'exécutable et barre du haut façon VS Code. Détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.10 — 5 novembre 2026 :** version **corrective** : Ollama suit le forfait lu sur son site (Free = 0 $, forfait payant compté même après son échéance), textes d'un abonnement terminé harmonisés, smoke Claude fiable en CI. Détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.9 — 5 novembre 2026 :** **coûts en clair** : fiche d'abonnement à quatre champs (forfait, prix, fréquence, échéance), coût mensuel et paiements uniques distingués, suivi des dépenses API par recharges détectées, fiche API réduite à la clé. Détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.8 — 5 novembre 2026 :** **connexion Claude simplifiée** : un bouton « Connecter Claude », comme pour Codex, toujours sur ton abonnement (jamais une clé API) ; lecture toutes les 5 minutes avec Hebdo Fable ; Claude Desktop n'est plus utilisé. Détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.7 — 5 novembre 2026 :** version **corrective** : après un repli vers Claude Desktop, la lecture directe Claude (et donc **Hebdo Fable**) reprend seule dès que Claude Code renouvelle son jeton ; dates de réinitialisation et réserve Ollama mieux séparées. Toutes les fonctionnalités 0.6.6 sont conservées ; détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.6 — 5 novembre 2026 :** version **Qualité** : correction d'un timer orphelin du navigateur de connexion Ollama, URL de mise à jour vers le dépôt renommé, CI fusionnée et workflow de release automatisé, ESLint, 352 tests, renderer découpé. Toutes les fonctionnalités 0.6.5 sont conservées ; détails dans [CHANGELOG.md](CHANGELOG.md).
-
-**Version 0.6.5 — 4 novembre 2026 :** **mise à jour automatique signée** du portable, vérifiée par manifeste Ed25519 et SHA-256, avec remplacement après fermeture et conservation stricte de `data/` ; **canary live** prêt à recevoir des clés de test locales. Toutes les fonctionnalités 0.5.0 sont conservées. Détails dans [CHANGELOG.md](CHANGELOG.md), [updates.md](docs/updates.md), la [matrice fournisseurs](docs/provider-matrix.md) et le [runbook](docs/runbook-connectors.md).
-
-## Maintenance 0.6.24
-
-- **OpenCode Go** : fenêtres imbriquées, un plafond épuisé bloque tout le service (mois > semaine > 5 h) ; `rate-limited` traité comme épuisé ; carte et widget affichent « Épuisé » et « Bloqué · limite … atteinte », avec la date de reprise si fournie.
-- **Qualité** : 346 tests, lint sans erreur, smoke desktop sur le cas réel.
-
-## Maintenance 0.6.23
-
-- **Copilot / Mistral Vibe** : compteurs mensuels convertis en pourcentage (crédits IA, euros d'allocation Vibe), dates de remise à zéro non inventées ; lecteurs validés sur les pages réelles.
-- **OpenCode Go** : connecteur à clé API (`/inference/go/v1/usage`), fenêtres 5 heures / semaine / mois ; migration `convertOpenCodeAccount` ; la console ne publiait que des estimations.
-- **Navigateur** : attente bornée de la libération du profil (`lockfile`) avant lecture, après fermeture de Chrome/Edge.
-- **Qualité** : 345 tests, lint sans erreur.
-
-## Maintenance 0.6.22
-
-- **Ollama retiré** : fiche, historique, santé et cooldowns purgés par `removeUnusedProviders` ; copie intégrale `state.before-ollama-removal.json` écrite avant le retrait ; partition Electron `persist:ollama-account` vidée et profil `account-browsers/ollama` supprimé à chaque démarrage ; module `lib/ollama-account.cjs` et IPC `ollama:*` supprimés (24 canaux `invoke`).
-- **Trois abonnements** : `opencode-go` (`opencode.ai/console/go`), `copilot` (`github.com/settings/copilot`) et `mistral-vibe` (`admin.mistral.ai/subscription`) lus par session navigateur, sans clé API ; fenêtres 5 heures / semaine / mois pour OpenCode Go, mois pour Copilot et Mistral Vibe ; dates de remise à zéro uniquement si ISO ou locales explicites.
-- **Migration** : `addSubscriptionProviders` ajoute les trois fiches aux inventaires existants (idempotent) ; `opencode-go` sort de `removedProviderIds` et revient comme abonnement.
-- **Qualité** : 343 tests unitaires, lint sans erreur, smoke Electron (inventaire 11, widget 11 lignes, retrait d'Ollama vérifié de bout en bout).
-
-## Maintenance 0.6.21
-
-- **Cartes API** : `card()` (`renderer/views-cards.js`) calcule `percentLeft` (quota, ou `remaining / total` arrondi au dixième) ; sans total, « Solde du compte » et le montant, sans jauge. Assertions ajoutées au smoke `test:resources:desktop`.
-- **Qualité** : 369 tests, lint sans erreur, trois smoke tests Windows ; cartes vérifiées sur l'application packagée avec une copie de l'état réel.
-
-## Maintenance 0.6.20
-
-- **Mise à jour automatique** : `install()` lance `powershell.exe` directement (détaché, `-WindowStyle Hidden`, sans console), puis le shell natif en recours (accusé attendu 5 s puis 10 s) ; le script relance l'exécutable avec `ELECTRON_NO_ATTACH_CONSOLE=1`.
-- **Qualité** : 369 tests, lint sans erreur, trois smoke tests Windows ; installation réelle de l'archive 0.6.19 signée vérifiée sur une copie packagée (aucune fenêtre, relance indépendante).
-
-## Maintenance 0.6.19
-
-- **Antigravity** : `discoverServers` lit le jeton CSRF dans `~/.gemini/antigravity/daemon/hub_<port>.json` quand `--csrf_token` est absent (2.34+), en filtrant par `pid` du `language_server.exe` vérifié ; port `httpsPort` en premier, `httpPort` exclu.
-- **RightNow (ex-RunInfra)** : identifiant interne `runinfra` conservé ; nom, monogramme et couleur migrés par `normalizeProviderPresentation` ; endpoint `https://api.rightnowai.co/v1/credits` (pack signé 2026.11.2) ; logo officiel `assets/providers/rightnow.svg` (avatar sombre de la page de marque).
-- **Qualité** : 368 tests, lint sans erreur, trois smoke tests Windows ; Antigravity 2.34 réel et solde RightNow réel vérifiés sur l'application packagée.
-
-## Maintenance 0.6.18
-
-- **Notifications de connexion** : `holdConnectionToast` / `releaseConnectionToast` (`renderer/app.js`) réservent la notification au message de l'action en cours (+3 s) ; `receiveState` n'ajoute pas la sienne pendant ce délai.
-- **Qualité** : 365 tests, lint sans erreur, trois smoke tests Windows ; smoke Claude 8/8.
-
-## Maintenance 0.6.17
-
-- **OrcaRouter retiré** : `orcarouter` ajouté à `removedProviderIds` (fiche, historique, `connectorHealth`, `apiCooldowns`), partition `persist:orcarouter-account` vidée et profil `account-browsers/orcarouter` supprimé au démarrage ; `lib/orca-account.cjs`, IPC `orca:*`, codes `ORCA_*` et stratégie `orca-session` supprimés.
-- **Qualité** : 365 tests, lint sans erreur, trois smoke tests Windows ; migration vérifiée sur l'application packagée avec une copie de l'état réel.
-
-## Maintenance 0.6.16
-
-- **Grok** : `inspectSubscriptionPage` lit le pourcentage en texte placé juste sous chaque titre de limite hebdomadaire quand il n'y a plus de `number-flow` ; réservé au cas SuperGrok + Grok Bot, les autres pages gardent le lecteur général.
-- **Qualité** : 380 tests, lint sans erreur, trois smoke tests Windows ; lecteur vérifié sur la page réelle du compte.
-
-## Maintenance 0.6.15
-
-- **OrcaRouter** : connexion dans Chrome ou Edge (`openOrcaBrowser`, profil `account-browsers/orcarouter`), lecture après fermeture par un lecteur sans fenêtre (cookies `orcarouter.ai` et identifiants numériques), fenêtre intégrée en recours.
-- **Navigateurs de connexion** : fin de connexion détectée par la sortie du processus **et** la libération du profil (`lockfile`) ; échec au lancement signalé.
-- **Qualité** : 379 tests, lint sans erreur, trois smoke tests Windows ; parcours réel vérifié sur l'application packagée avec un vrai Chrome.
-
-## Maintenance 0.6.14
-
-- **Claude** : renouvellement délégué à Claude Code en mode silencieux (`claude -p`, Haiku, sans outil ni session enregistrée) avant tout échange OAuth propre, au plus toutes les 15 minutes.
-- **Ollama** : lecture de `ollama.com/dashboard` (`#dashboard-plan`, `#dashboard-included`, `#extra-usage-balance`), repli sur `/settings` ; redirections traitées comme session expirée.
-- **Qualité** : 374 tests, lint sans erreur, trois smoke tests Windows.
-
-## Maintenance 0.6.13
-
-- **Barre des tâches** : icône fournie par la fenêtre (`setAppDetails`, `assets/icon.ico` livré) ; raccourcis de l'installeur sur ce même fichier.
-
-## Maintenance 0.6.12
-
-- **Icône** : `assets/icon.ico` construit depuis `assets/icon.png` (marque Lasmium) par `python scripts/generate-icon.py` ; un test refuse l'ancienne icône ProvidersBar.
-
-## Maintenance 0.6.11
-
-- **Installation** : installeur Inno Setup par utilisateur publié avec chaque release ; lancement au démarrage (installeur et Réglages, démarrage discret `--hidden`).
-- **Interface** : barre du haut intégrée (boutons Windows natifs), recherche au centre, actions Synchroniser, widget, thème, Réglages et « Mettre à jour ».
-- **Exécutable** : icône et informations de version de Lasmium TOKENS-HUB (ressources réécrites par `resedit`).
-- **Qualité** : 365 tests, lint sans erreur, trois smoke tests Windows.
-
-## Maintenance 0.6.10
-
-- **Ollama** : statut déduit du forfait lu (Free ou payant), plus de bascule en Free à la date d'échéance ; un arrêt choisi n'est pas annulé par le forfait encore affiché jusqu'à la fin de la période réglée.
-- **Interface** : « Abonnement terminé » partout sur la carte d'un abonnement arrêté.
-- **CI** : conversion de l'ancienne session Claude au chargement ; smokes en échec toujours terminés.
-- **Qualité** : 357 tests, lint sans erreur, trois smoke tests Windows.
-
-## Maintenance 0.6.9
-
-- **Abonnements** : quatre champs, deux onglets ; récurrents par mois, paiements uniques à part ; une échéance dépassée passe « à vérifier » au lieu d'arrêter le suivi.
-- **API** : la clé seulement, et un suivi des dépenses par recharges détectées (crédits offerts exclus).
-- **Données** : champs saisis à la main retirés après une copie complète de `state.json`.
-- **Qualité** : 355 tests, lint sans erreur, trois smoke tests Windows ; migration vérifiée sur une copie de données réelles.
-
-## Maintenance 0.6.8
-
-- **Claude** : connexion par Claude Code uniquement (`claude auth status` puis, si besoin, `claude auth login --claudeai`), sans clé API ni jeton longue durée ; lecture toutes les 5 minutes ; fiche à trois états et un seul message. Le relevé Claude Desktop et le repli sont retirés.
-- **Qualité** : 348 tests, lint sans erreur, trois smoke tests Windows.
-
-## Maintenance 0.6.7
-
-- **Claude** : le repli vers Claude Desktop (jeton Claude Code non renouvelé) n'est plus définitif. La lecture directe est relancée dès que Claude Code réécrit son jeton, sinon au plus tous les quarts d'heure, sans erreur affichée entre deux essais ; la carte et la fiche annoncent le repli et l'absence d'Hebdo Fable.
-- **Affichage** : « Le 12 nov. à 13:20 · dans 6 j 23 h » et « Réserve supplémentaire : 1,05 $US » au lieu de textes collés.
-- **Qualité** : 355 tests, lint sans erreur, trois smoke tests Windows.
-
-## Maintenance 0.6.6
-
-- **Corrections** : un timer de détection du navigateur système Ollama pouvait survivre à une annulation et interroger tout navigateur ouvert ensuite ; l'URL du manifeste de mise à jour vise désormais `lasme-ephrem/lasmium-tokens-bar` au lieu de l'ancien nom du dépôt.
-- **Livraison** : `quality.yml` fusionné dans `ci.yml` ; nouveau workflow `release.yml` (fabrication sur Windows, contrôle de l'archive par réextraction, notes tirées du CHANGELOG, brouillon de release GitHub, signature de `latest.json` si un secret est fourni). Voir [updates.md](docs/updates.md).
-- **Qualité** : ESLint derrière `npm run lint`, 352 tests dont les tests de l'updater exécutables sur toute plate-forme, `views.js` découpé en quatre fichiers, `publicState()` lisible. Validation Windows complète (tests, lint, trois smoke tests).
-
-## Maintenance 0.6.5
-
-- **Correctifs d'extraction** : l'entrée racine `./` produite par `tar -C dossier .` est ignorée, et les fichiers `.asar` sont écrits dans un fichier temporaire puis renommés pour contourner le patch `fs` d'Electron qui les interprète comme des archives. Ces deux correctifs, plus l'autorisation du staging sous `data/updates/`, rendent l'auto-update réellement opérationnel.
-- **Démarrage fiable du script d'installation** : lancement via le shell Windows, script détaché, accusé de démarrage avant fermeture. L'application ne quitte qu'après cet accusé.
-- **Mise à jour automatique** : l'application vérifie un manifeste HTTPS signé, télécharge l'archive, contrôle sa taille et son SHA-256, refuse les archives piégées (chemins `..`, liens symboliques, `data/`), puis un script séparé remplace l'application après fermeture. L'ancienne version reste disponible pour un rollback et `data/` n'est jamais touché. **Réglages → Mises à jour** permet aussi une vérification manuelle.
-- **Canary live** : `npm run connectors:canary:live` charge `.local/canary.env` (ignoré par Git) sans écraser les variables d'environnement. Aucune clé n'est journalisée ; l'absence de clé est signalée sans faux succès.
-- **Qualité** : 269 tests, tests dédiés au manifeste, à l'extraction ZIP (entrée racine `./` et fichiers `.asar`), au script d'installation et au canary. Flux réel 0.6.0 → 0.6.5 validé dans [validation-0.6.5.md](docs/validation-0.6.5.md).
-
-## Robustesse 0.5.0
-
-- **Un relevé illisible ne devient jamais un faux zéro** : il est classé `SCHEMA_DRIFT` et le dernier relevé sain est conservé. La santé de chaque fournisseur (état, stratégie, âge, prochaine tentative) est persistée et visible dans **Connexions**. Les réponses HTTP enregistrées sont rejouées dans les tests.
-- **Disjoncteur** : l'actualisation automatique espace les pannes (30 s → 30 min) au lieu de marteler le fournisseur ; **Tester** et **Synchroniser** forcent une tentative immédiate.
-- **Packs signés** : endpoints et métadonnées de parseur peuvent être corrigés via un pack local signé, sans reconstruire l'application. Un pack altéré, non signé, HTTP ou plus ancien est refusé. Outillage `connectors:sign`, `connectors:key`, `connectors:canary`.
-- **Données** : sauvegardes rotatives de `state.json` (5 dernières), restauration contrôlée avec copie préalable, bundle de diagnostic sans clé ni solde, journal local rotatif.
-- **Architecture** : parcours fournisseur dans `lib/provider-flows.cjs`, synchronisation et disjoncteur dans `lib/connector-sync.cjs` ; `main.cjs` ne garde que le cycle de vie, les fenêtres, l'IPC et l'état.
-- **Qualité** : 252 tests, smoke Electron étendu à la santé et à la dérive, CI Windows.
-
-## Refonte 0.4.0
-
-- **Nouveau nom et logo** : l'application s'appelle **Lasmium TOKENS-HUB**. Le logo Lasmium (monogramme lumineux) remplace l'ancienne marque dans la fenêtre, le widget, la zone de notification et l'icône Windows.
-- **Nouveau design system** : navigation « obsidian rail » sombre dans les deux thèmes, contenu clair ou sombre, accent lime laser, cartes aérées, chiffres Sora, états et chips repensés, panneau de fiche latéral.
-- **Refonte du widget** : identité Lasmium, lignes verticales complètes, meilleure hiérarchie et barre fine conservée.
-- **Renommage et nettoyage** : API renderer `window.lasmium`, variable `LASMIUM_DATA_DIR` (repli `PROVIDERSBAR_DATA_DIR`), suppression du code mort (projection `forStrategy`, ancien CSS du widget), documentation réorganisée. Le dossier portable historique `dist/ProvidersBar-win32-x64/` est conservé pour préserver les données.
-
-## Correctif 0.3.6
-
-- **Toutes les informations par ligne** : le widget n'agrège plus les fenêtres et n'affiche plus de compteur « +N ». Chaque abonnement est une ligne verticale (logo, nom, chip de niveau) suivie d'une ligne par information : Claude **Hebdo / Horaire / Hebdo Fable**, Antigravity **Gemini · Hebdo**, **Gemini · Horaire**, **Claude / GPT · Hebdo**, **Claude / GPT · Horaire**, **Hebdo Argon**.
-- **Ollama visible** : « Limite Free » (quota) et « Crédits achetés » (réserve en USD) sont désormais affichés, au lieu d'un simple « — ». Une information unique (OpenAI, Grok, API mono-solde) reste sur la ligne d'en-tête pour garder le widget compact.
-- **API complètes** : tous les soldes sont listés, devise par devise (DeepSeek USD + CNY, RightNow, OpenRouter), avec la couleur de niveau et le détail en infobulle.
-- **Dimensions** : fenêtre **360 × 660**, lignes de 28 à 115 px selon le nombre de fenêtres, icônes 18 px, tous les fournisseurs visibles **sans défilement** (barre fine de 5 px seulement si la fenêtre est réduite).
-
-## Correctif 0.3.5
-
-- **Segmentation des abonnements** : chaque abonnement montre ses fenêtres réellement disponibles — **Hebdo** (semaine) et **Horaire** (5 heures), ou seulement celle qui existe. Claude affiche **Hebdo**, **Horaire** et **Hebdo Fable** ; Antigravity affiche Gemini (Hebdo + Horaire), Claude/GPT (Hebdo + Horaire) et **Argon → Hebdo Argon**. Plus de libellé ambigu « 5 h » ni de ligne vide pour une fenêtre absente.
-- **Widget** : la segmentation est résumée sur deux segments maximum par ligne (les plus contraints), le détail complet restant accessible dans l’infobulle et aux lecteurs d’écran ; les dix fournisseurs restent visibles sans défilement à 360 × 520 (porté à 360 × 660 en 0.3.6 pour tout afficher).
-- **Statuts soignés** : les niveaux « Suffisant / Bas / Critique / Épuisé / Indisponible » sont rendus par un chip discret (fond teinté léger, bordure, pastille, texte conservé pour l’accessibilité et le contraste), identique dans les cartes, le widget, la fiche et la légende des Réglages.
-- **Police** : **Inter Variable** (SIL OFL 1.1) est embarquée dans `assets/fonts/` et appliquée au tableau de bord et au widget, avec repli Segoe UI/system-ui et chiffres tabulaires ; aucun téléchargement au lancement.
-
-## Correctif 0.3.4
-
-- **Recommandations supprimées** : plus de panneau « Ton ordre d’usage », de suggestions « Utilise maintenant / Puis », de classement des API ni de réglage d’ordre de consommation. Le tableau de bord et le widget **listent** les abonnements et les API avec leurs soldes ; le catalogue de modèles et tarifs embarqué est retiré (application plus simple, données et code en moins).
-- **Widget compact** : fenêtre **360 × 520 px** (portée à **360 × 660** en 0.3.6 pour afficher toutes les fenêtres), lignes de 32 à 36 px selon la segmentation, icônes 20 × 20 visibles, liste Abonnements puis API ; les dix fournisseurs tiennent **sans défilement** dans la fenêtre par défaut, le défilement (barre fine de 5 px) n’apparaît que si la fenêtre est réduite ou la police agrandie.
-- **Données** : la stratégie/ordre de consommation est retirée des inventaires existants par migration non destructive ; l’export JSON ne contient plus `strategy` ; l’IPC `strategy:update` et la méthode `updateStrategy` sont supprimés.
-
-## Correctif 0.3.3
-
-- **Claude** : si la lecture directe échoue (renouvellement du jeton Claude Code limité) et que le dernier relevé date de plus de 10 minutes, Lasmium TOKENS-HUB **bascule explicitement** en lecture Claude Desktop et l’annonce, au lieu de rester bloqué sur un ancien relevé. Un relevé frais (< 10 minutes) n’est jamais remplacé. En repli, un relevé Desktop de plus de 45 minutes est affiché avec sa date réelle et la mention « relevé ancien » (jamais présenté comme frais) ; le mode Desktop reste actif pour que le prochain relevé écrit par Claude Desktop soit récupéré automatiquement.
-- **Lecture directe Claude** : reste disponible si tu renouvelles le jeton dans Claude Code (ou via `claude auth login`), puis en réactivant « Activer la lecture directe » ; le repli Desktop ne l’empêche pas.
-
-## Correctif 0.3.2
-
-- **Ollama** : le portail `ollama.com/settings` a changé de structure (« Usage breakdown », « Free usage 0 % used », badge « Pay as you go »). Le lecteur reconnaît désormais cette page : quota Free restant et solde de crédits achetés (ex. 1,05 USD) sont affichés, sans inventer de crédits mensuels inclus. Les anciennes pages payantes restent prises en charge.
-- **OrcaRouter** : « Vérifier maintenant » fonctionne avec la session déjà enregistrée, **sans exiger l’ouverture de la fenêtre de connexion**, et ne peut plus supprimer une session valide lors d’un simple contrôle. La fenêtre n’est utilisée que pour une connexion neuve ou un changement de compte/espace ; les erreurs d’authentification, de débit ou transitoires sont annoncées clairement et le dernier relevé est conservé. Les boutons génériques d’ouverture/vérification routent correctement OrcaRouter et Ollama.
-- **OpenRouter** : un **découvert** (crédits consommés supérieurs aux crédits achetés, par exemple 45,08 USD utilisés pour 45,00 USD achetés) n’est plus traité comme une réponse invalide. Le solde restant négatif est affiché comme épuisé et la clé de gestion peut être enregistrée ; les réponses réellement incohérentes restent refusées.
-
-## Correctif 0.3.1
-
-- **Claude Desktop** : le relevé `plan-usage-history.json` est aussi lu dans le nouveau profil `%LOCALAPPDATA%\Claude-Data\<profil>\` des versions récentes de Claude Desktop, en plus des emplacements historiques. La connexion Claude retrouve donc immédiatement les quotas sans dépendre du renouvellement du jeton Claude Code.
-- **Antigravity** : la découverte du service local n’utilise plus un filtre de sockets défaillant sur certaines machines ; elle interroge les ports **du processus vérifié** (avec repli) et distingue « application fermée » de « service visible mais ports illisibles ». La lecture réelle des fenêtres Gemini, Claude/GPT (et Argon lorsqu’il est exposé par le compte) fonctionne à nouveau.
-- **Claude lecture directe** : un 429 du **renouvellement OAuth** est désormais distinct (`auth-rate-limit`) d’un 429 de l’endpoint d’usage, avec un message actionnable ; le `Retry-After` n’est pas contourné au réveil de veille. Si aucun relevé n’existe, le repli explicite vers Claude Desktop est annoncé au lieu de laisser la fiche vide.
-
-## Ce qui change en 0.3.0
-
-- **Connexions plus fiables** : une session Ollama ou OrcaRouter est conservée dès qu’elle est validée, même si la lecture échoue temporairement ; le cycle d’actualisation réessaie seul au lieu de demander une reconnexion. Les cooldowns 429 des clés API survivent au redémarrage.
-- **Claude jamais bloqué** : si la lecture directe échoue (jeton Claude Code expiré, renouvellement limité ou refusé) alors que le dernier relevé direct est **absent ou périmé (plus de 10 minutes)**, Lasmium TOKENS-HUB bascule explicitement vers le relevé Claude Desktop et l’annonce, même si un ancien relevé existe — il est périmé, rien de valable à préserver. Un relevé Desktop de plus de 45 minutes reste affiché avec sa date réelle et signalé comme ancien.
-- **Session navigateur durcie** : les lecteurs de comptes pilotent Chrome/Edge par un **pipe local** (plus de port TCP de débogage) ; la première connexion se fait dans un navigateur ordinaire, sans port de débogage, et les fenêtres de connexion internes n’acceptent qu’une **liste fermée d’origines** (fournisseurs concernés et connexion Google).
-- **Diagnostic intégré** : `npm run doctor` vérifie en lecture seule les prérequis (dossier de données, DPAPI, navigateur, Codex, Claude, Antigravity, accès réseau aux API).
-- **Interface redessinée et accessible** : thèmes clair / sombre / **système**, contrastes AA, navigation jamais masquée, widget compact avec statut d’actualisation réel et indicateur de relevé ancien.
-- **Données maîtrisées** : export JSON nettoyé (sans clés, sessions ni identifiants), action **Effacer mes données** avec double confirmation, dossier de données à ACL restreinte, purge automatique des fichiers résiduels.
+L’historique complet des versions est dans [CHANGELOG.md](CHANGELOG.md) ; chaque publication est consignée dans [docs/validations/](docs/validations/).
 
 ## Utiliser l’application
 
@@ -284,6 +70,8 @@ Une seule connexion : ton **abonnement Claude** (Pro ou Max), via le Claude Code
 **Connexions → Anthropic Claude → Connecter Claude** : si Claude Code est déjà connecté à ton compte Claude, la lecture est immédiate ; sinon Lasmium TOKENS-HUB lance la connexion officielle (`claude auth login --claudeai`), qui s’ouvre dans ton navigateur. Le forfait (Pro, Max) et le compte sont ensuite affichés. Claude Code est toujours lancé **sans** `ANTHROPIC_API_KEY` ni `CLAUDE_CODE_OAUTH_TOKEN` : une clé API ou un jeton longue durée présents dans l’environnement ne sont jamais utilisés (le jeton longue durée n’a d’ailleurs pas accès aux quotas).
 
 Les quotas (Horaire, Hebdo, Hebdo Fable et autres limites par modèle) sont lus auprès d’Anthropic **toutes les 5 minutes** : une lecture par minute déclenchait des refus prolongés. À l’expiration, la connexion est renouvelée **en arrière-plan par Claude Code lui-même** (une courte commande silencieuse, sans fenêtre, au plus toutes les 15 minutes) : plus besoin d’ouvrir un terminal et de taper `claude`. Si cela échoue, Lasmium TOKENS-HUB renouvelle la connexion dans le fichier officiel de Claude Code, sans jamais copier de jeton vers le renderer ou les données de l’application ; toute nouvelle connexion de Claude Code est détectée en deux secondes.
+
+**Changement de forfait (Pro ↔ Max)** : le forfait du compte est relu avec le même jeton, au plus toutes les 15 minutes et aussitôt que les fenêtres de quota changent de forme (Hebdo Fable qui apparaît ou disparaît). Le nom du forfait de la fiche suit le compte, les quotas affichés sont ceux du forfait actuel, et un avis « Forfait passé de Max à Pro · vérifie le prix dans la fiche » reste visible 14 jours (le prix est saisi à la main : il n’est jamais modifié). Si Claude Code est déconnecté après le changement, le forfait connu localement par Claude Code est comparé au dernier relevé : un relevé d’un autre forfait est retiré plutôt que présenté comme actuel, et « Connecter Claude » relit tout.
 
 La fiche n’a que trois états : **connecté** (« Vérifier maintenant »), **dernières valeurs affichées** avec l’heure du prochain essai automatique (réseau, service indisponible, lecture ou renouvellement limités par Anthropic : rien à faire), et **reconnexion nécessaire** (« Connecter Claude »). Le relevé local de Claude Desktop n’est plus utilisé. [Détails du protocole et de la protection des jetons](docs/architecture.md).
 
@@ -397,7 +185,7 @@ L’exécutable et l’installeur **ne sont pas signés** (aucun certificat Auth
 
 ## Limites connues
 
-- **Lectures réelles** : le service local Antigravity et le solde OpenRouter sont vérifiés sur une machine réelle (voir [docs/validation-0.3.4.md](docs/validation-0.3.4.md)). Les lectures authentifiées des fournisseurs (clés API, sessions web) restent à rejouer après chaque changement de service.
+- **Lectures réelles** : le service local Antigravity et le solde OpenRouter sont vérifiés sur une machine réelle (voir [docs/validations/validation-0.3.4.md](docs/validations/validation-0.3.4.md)). Les lectures authentifiées des fournisseurs (clés API, sessions web) restent à rejouer après chaque changement de service.
 - Les lecteurs web (Grok, Z.ai, OpenCode Go, GitHub Copilot, Mistral Vibe, bases Antigravity) dépendent des pages et services officiels, qui peuvent changer sans préavis. Un format inconnu produit une erreur, jamais une estimation.
 - Claude exige Claude Code installé et connecté à un abonnement Claude ; Anthropic peut limiter temporairement la lecture ou le renouvellement (dernières valeurs affichées).
 - L’export JSON n’est pas restaurable depuis l’interface ; la connexion des comptes et des clés doit être refaite.
@@ -407,14 +195,26 @@ L’exécutable et l’installeur **ne sont pas signés** (aucun certificat Auth
 
 ## Structure et documentation
 
-- `main.cjs` et `preload.cjs` : processus principal (cycle de vie, fenêtres, IPC, état) et pont IPC limité (24 canaux `invoke`, plus l’abonnement `state:changed`).
-- `lib/` : stockage (`data-store.cjs`), sécurité des fenêtres et des données (`window-security.cjs`), export nettoyé (`privacy-export.cjs`), diagnostic (`diagnostics.cjs`), connecteurs et quotas.
-- `renderer/` : shell, vues, helpers UI, thèmes et réglages ; contrat dans [renderer/CONTRAT-UI.md](renderer/CONTRAT-UI.md).
-- `scripts/` et `tests/` : fabrication, diagnostic, maintenance et validation.
+```text
+main.cjs, preload.cjs   processus principal (cycle de vie, fenêtres, IPC, état) et pont IPC limité
+lib/                    logique métier sans Electron : stockage, migrations, connecteurs, lecteurs de comptes,
+                        mise à jour signée, sécurité des fenêtres et des données, diagnostic, export nettoyé
+renderer/               interface (shell, cartes, pages, widget, thèmes) ; contrat dans renderer/CONTRAT-UI.md
+assets/                 logos des fournisseurs, polices, marque, packs de connecteurs signés
+installer/              script Inno Setup de l’installeur
+scripts/                fabrication, signature, diagnostic, smoke tests Electron
+tests/                  tests unitaires (tests/*.test.cjs), aides (tests/support/) et fixtures (tests/fixtures/)
+docs/                   architecture, maintenance, mises à jour, matrice des fournisseurs, runbook,
+                        validations/ (une par version publiée) et archive/ (audits de la refonte 0.3)
+```
+
 - [Architecture, IPC et modèles de données](docs/architecture.md)
 - [Maintenance et procédures de validation](docs/maintenance.md)
-- [Validation de la version 0.6.24](docs/validation-0.6.24.md) · [validation 0.6.23](docs/validation-0.6.23.md) · [validation 0.6.22](docs/validation-0.6.22.md) · [validation 0.6.21](docs/validation-0.6.21.md) · [validation 0.6.20](docs/validation-0.6.20.md) · [validation 0.6.19](docs/validation-0.6.19.md) · [validation 0.6.18](docs/validation-0.6.18.md) · [validation 0.6.17](docs/validation-0.6.17.md) · [validation 0.6.16](docs/validation-0.6.16.md) · [validation 0.6.15](docs/validation-0.6.15.md) · [validation 0.6.14](docs/validation-0.6.14.md) · [validation 0.6.13](docs/validation-0.6.13.md) · [validation 0.6.12](docs/validation-0.6.12.md) · [validation 0.6.11](docs/validation-0.6.11.md) · [validation 0.6.10](docs/validation-0.6.10.md) · [validation 0.6.9](docs/validation-0.6.9.md) · [validation 0.6.8](docs/validation-0.6.8.md) · [validation 0.6.7](docs/validation-0.6.7.md) · [validation 0.6.6](docs/validation-0.6.6.md) · [validation 0.6.5](docs/validation-0.6.5.md) · [validation 0.6.0](docs/validation-0.6.0.md) · [validation 0.5.0](docs/validation-0.5.0.md) · [validation 0.4.0](docs/validation-0.4.0.md) (archive) · [validation 0.3.6](docs/validation-0.3.6.md) (archive) · [validation 0.3.5](docs/validation-0.3.5.md) (archive) · [validation 0.3.4](docs/validation-0.3.4.md) (archive) · [validation 0.3.3](docs/validation-0.3.3.md) (archive) · [validation 0.3.2](docs/validation-0.3.2.md) (archive) · [validation 0.3.1](docs/validation-0.3.1.md) (archive) · [validation 0.3.0](docs/validation-0.3.0.md) (archive) · [validation 0.2.0](docs/validation-0.2.0.md) (archive)
-- [Historique des versions](CHANGELOG.md)
+- [Mises à jour automatiques signées](docs/updates.md)
+- [Matrice des fournisseurs](docs/provider-matrix.md) · [runbook des connecteurs](docs/runbook-connectors.md)
+- [Contrat de l’interface](renderer/CONTRAT-UI.md)
+- [Validations par version](docs/validations/) · [Historique des versions](CHANGELOG.md)
+- [Politique de sécurité](SECURITY.md) · [Confidentialité](PRIVACY.md)
 - [Provenance des logos](assets/providers/sources.json)
 
 Les logos appartiennent à leurs fournisseurs. La police **Inter Variable** est distribuée sous licence **SIL Open Font License 1.1** (`assets/fonts/LICENSE-Inter.txt`). Le concept de suivi dans la zone de notification est inspiré de [CodexBar](https://codexbar.app/).
