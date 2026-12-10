@@ -45,4 +45,4 @@ vérifie les deux cas (texte, absence de « % », valeur de la jauge).
   accessibles (HTTP 200).
 - Workflow Release vert ; CI du commit de la version verte.
 - Première mise à jour lancée par une 0.6.20 : la fenêtre PowerShell ne doit
-  plus apparaître (à confirmer chez l'utilisateur).
+  plus apparaître (confirmé par l'utilisateur le 10 décembre 2026 : elle n'apparaît plus depuis la 0.6.20).
