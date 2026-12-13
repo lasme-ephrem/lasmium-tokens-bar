@@ -458,8 +458,6 @@ function accountConnectionBody(provider) {
     ? `<div class="source-note">`
       + `<strong>${escapeHtml(provider.snapshot.balanceLabel || 'Solde du portefeuille')} : `
       + `${provider.snapshot.balances.map(balance => money(balance.remaining, balance.currency)).join(' / ')}</strong>`
-      + `${(provider.snapshot?.details || []).map(detail =>
-        `<br>${escapeHtml(detail.label)} : ${money(detail.amount, detail.currency)}`).join('')}`
       + `${provider.snapshot?.resetAt
         ? `<br>Remise à zéro : ${new Date(provider.snapshot.resetAt).toLocaleString('fr-FR')}` : ''}`
       + `<br>${age(provider.snapshot?.updatedAt)}</div>`

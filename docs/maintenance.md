@@ -1,7 +1,7 @@
 # Maintenance
 
 Documentation des commandes réelles de vérification, de l'intégration continue et
-des procédures de maintenance. La version publiée est **0.6.25** (branche `main`,
+des procédures de maintenance. La version publiée est **0.6.26** (branche `main`,
 Node.js ≥ 24, Windows x64, Electron 44.x).
 
 ## Validation locale (Definition of Done)
@@ -84,8 +84,7 @@ geste humain. Flux complet et portée du secret dans `docs/updates.md`.
 
 Déclenchement **manuel uniquement** (`workflow_dispatch`). Un job **canary** :
 `npm ci` puis `npm run connectors:canary:live` avec les secrets de dépôt
-`LASMIUM_CANARY_OPENROUTER_KEY`, `LASMIUM_CANARY_DEEPSEEK_KEY` et
-`LASMIUM_CANARY_RUNINFRA_KEY`. Le script refuse de simuler un succès sans clé
+`LASMIUM_CANARY_OPENROUTER_KEY` et `LASMIUM_CANARY_DEEPSEEK_KEY`. Le script refuse de simuler un succès sans clé
 (code de sortie 2) et ne journalise aucune clé. Ne jamais exposer ces secrets à
 une pull request issue d'un fork (voir [updates.md](updates.md), §1).
 

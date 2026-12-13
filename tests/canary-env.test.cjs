@@ -8,7 +8,7 @@ test('le fichier de canary accepte les variables attendues et ignore le reste', 
     '# commentaire',
     'export LASMIUM_CANARY_OPENROUTER_KEY="sk-or-test"',
     "LASMIUM_CANARY_DEEPSEEK_KEY='sk-ds-test'",
-    'LASMIUM_CANARY_RUNINFRA_KEY=',
+    'LASMIUM_CANARY_VIDE_KEY=',
     'AUTRE_SECRET=jamais-charge',
     'LASMIUM_CANARY_BAD KEY=non',
   ].join('\n'));

@@ -137,10 +137,6 @@ test('OpenRouter keeps a real overdraft and rejects impossible balances', () => 
   // Negative or non-finite raw amounts are still invalid.
   assert.throws(() => parseResponse('openrouter', { data: { total_credits: -5, total_usage: 0 } }));
   assert.throws(() => parseResponse('openrouter', { data: { total_credits: 5, total_usage: -1 } }));
-  assert.throws(() => parseResponse('runinfra', { object: 'credits', currency: 'usd', balance_cents: -25, available_cents: 0, held_cents: 0 }), /centimes positif/);
-  assert.throws(() => parseResponse('runinfra', { object: 'credits', currency: 'usd', balance_cents: 100, available_cents: 100, held_cents: 0, as_of: '2026-08-27T10:41:12' }), /fuseau/);
-  assert.throws(() => parseResponse('runinfra', { object: 'credits', currency: 'usd', balance_cents: 100, available_cents: 100, held_cents: 0, as_of: '27/08/2026 10:41' }), /fuseau/);
-  assert.equal(parseResponse('runinfra', { object: 'credits', currency: 'usd', balance_cents: 0, available_cents: 0, held_cents: 0, as_of: '2026-08-27T10:41:12+02:00' }).updatedAt, '2026-08-27T08:41:12.000Z');
 });
 
 

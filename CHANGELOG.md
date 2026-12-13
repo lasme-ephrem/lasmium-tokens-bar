@@ -1,5 +1,19 @@
 # Historique des versions
 
+## 0.6.26 — 13 décembre 2026
+
+Version **retrait de RightNow** : le service (ex-RunInfra) ne propose plus de
+modèles hébergés. Les dix autres fournisseurs sont inchangés.
+
+- RightNow disparaît des cartes, des connexions, du widget et des diagnostics ;
+  `api.rightnowai.co` n'est plus contacté.
+- Au premier démarrage, sa fiche, son historique, sa santé et ses cooldowns sont
+  retirés après une copie complète de l'état
+  (`state.before-rightnow-removal.json`), et sa clé API chiffrée est effacée du
+  disque. La clé reste à révoquer chez RightNow si elle ne sert plus.
+- Code associé retiré : connecteur, pack signé, logo, fixture, variable de
+  canary et champ « détails de solde », que seul RightNow remplissait.
+
 ## 0.6.25 — 10 décembre 2026
 
 Version **Claude intelligent et nettoyage** : le forfait Claude suit le compte

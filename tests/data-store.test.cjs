@@ -61,12 +61,12 @@ test('a first launch creates, persists and reloads the seeded inventory', async 
     assert.equal(loaded.legacyGeminiProfile, false);
     assert.equal(loaded.legacyOrcaRouter, false);
     assert.equal(loaded.legacyOllama, false);
-    assert.equal(loaded.state.providers.length, 11);
+    assert.equal(loaded.state.providers.length, 10);
     assert.equal(loaded.state.settings.theme, 'system');
     assert.deepEqual(loaded.state.apiCooldowns, {});
 
     const persisted = await readState(dir);
-    assert.equal(persisted.providers.length, 11);
+    assert.equal(persisted.providers.length, 10);
     assert.equal(persisted.version, 1);
 
     const again = await createDataStore({ dataDir: dir }).load();
@@ -111,7 +111,7 @@ test('migrations run once, keep explicit light theme and write minimal backups w
     assert.deepEqual(Object.keys(loaded.state.connectorHealth), []);
     assert.equal(loaded.state.providers.some(provider => provider.id === 'gemini'), false);
     assert.equal(loaded.state.providers.some(provider => provider.id === 'claude'), true);
-    assert.equal(loaded.state.providers.length, 11);
+    assert.equal(loaded.state.providers.length, 10);
     assert.equal(Object.hasOwn(loaded.state, 'importedFrom'), false);
     assert.equal(loaded.state.providers.some(provider => Object.hasOwn(provider, 'importedCost')), false);
     // Choix explicite conservé, cooldowns initialisés sans perte.
@@ -228,5 +228,23 @@ test('0.6.9 : une copie intégrale précède le retrait des champs saisis à la 
     // Un état déjà simplifié ne produit aucune nouvelle copie.
     const again = await createDataStore({ dataDir: dir }).load();
     assert.equal('notes' in again.state.providers.find(provider => provider.id === 'openai'), false);
+  });
+});
+
+test('RightNow retiré : copie dédiée même si une copie d’un retrait précédent existe déjà', async () => {
+  await withTestDir('data-store-', async dir => {
+    const state = createSeed();
+    state.providers.push({ id: 'runinfra', name: 'RightNow', type: 'api', active: true, snapshot: { source: 'api', connectorVersion: 'runinfra-api-v1', balances: [{ currency: 'USD', remaining: 3.49 }] } });
+    state.history = [{ id: 'rightnow-old', providerId: 'runinfra', balances: [{ currency: 'USD', remaining: 3.49 }] }];
+    await writeState(dir, state);
+    await fs.writeFile(path.join(dir, 'state.before-subscription-removal.json'), '{"ancienne":true}');
+    const store = createDataStore({ dataDir: dir });
+    const loaded = await store.load();
+    assert.equal(loaded.state.providers.some(provider => provider.id === 'runinfra'), false);
+    assert.deepEqual(loaded.state.history, []);
+    const copy = await store.readJSON('state.before-rightnow-removal.json');
+    assert.equal(copy.providers.find(provider => provider.id === 'runinfra').snapshot.balances[0].remaining, 3.49);
+    assert.equal(copy.history.length, 1);
+    assert.deepEqual(await store.readJSON('state.before-subscription-removal.json'), { ancienne: true });
   });
 });

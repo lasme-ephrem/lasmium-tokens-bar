@@ -465,6 +465,7 @@ test('les smoke tests couvrent les non-régressions critiques de la refonte 0.3'
     'quick-level',         // widget vertical : niveau en toutes lettres
     'state.before-ollama-removal.json', // migration : copie avant retrait d’Ollama
     'Ollama retiré',       // retrait : aucune carte, aucune IPC
+    'RightNow retiré',     // retrait : fiche, historique et clé API
     'scrollHeight',        // widget vertical : vérification du non-défilement
     'setSize(360, 320)',   // widget vertical : défilement seulement si dépassement
     'apiCooldowns',        // cooldowns 429 persistés
@@ -548,7 +549,7 @@ test('le widget vertical complet 360×660 est couvert par les smokes', async () 
     'quick-fact-label',       // libellés Hebdo/Horaire/Hebdo Fable/Hebdo Argon
     'quick-fact-value',       // valeurs colorées par niveau
     'quick-level',            // chip de niveau textuelle
-    'quick-count',            // 11 comptes · 8 abonnements · 3 API
+    'quick-count',            // 10 comptes · 8 abonnements · 2 API
     'scrollHeight',           // non-défilement mesuré
     '360, 660',               // taille par défaut vérifiée
     'setSize(360, 320)',      // défilement fin en cas de dépassement

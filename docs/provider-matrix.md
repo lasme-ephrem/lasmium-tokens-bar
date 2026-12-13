@@ -17,7 +17,6 @@ lors de la dernière tentative.
 | Mistral Vibe | Abonnement navigateur | `browser-session` | auth, rate, drift, down | — |
 | OpenRouter | Clé API | `api-key` | auth, rate, réseau, drift | oui |
 | DeepSeek | Clé API | `api-key` | auth, rate, réseau, drift | oui |
-| RightNow (ex-RunInfra) | Clé API | `api-key` | auth, rate, réseau, drift | oui |
 
 ## Codes d'erreur
 

@@ -4,13 +4,13 @@ const { createSeed } = require('../lib/seed.cjs');
 const { summary, renewalOverdue, validatePatch, daysUntil, dateOnly, isTracked, expireSubscriptions } = require('../lib/domain.cjs');
 const { fetchUsage, parseResponse } = require('../lib/connectors.cjs');
 
-test('Selected inventory has 11 unique services, keeping eight subscription services and three APIs (Ollama retiré)', () => {
+test('Selected inventory has 10 unique services, keeping eight subscription services and two APIs (Ollama et RightNow retirés)', () => {
   const s=createSeed();
   assert.equal(s.settings.theme,'system');
-  assert.equal(new Set(s.providers.map(p=>p.id)).size,11);
+  assert.equal(new Set(s.providers.map(p=>p.id)).size,10);
   assert.equal(s.providers.filter(p=>p.type==='subscription').length,8);
   assert.equal(s.providers.find(p=>p.id==='claude').plan,'Claude Pro');
-  assert.deepEqual(s.providers.filter(p=>p.type==='api').map(p=>p.id),['openrouter','deepseek','runinfra']);
+  assert.deepEqual(s.providers.filter(p=>p.type==='api').map(p=>p.id),['openrouter','deepseek']);
   assert.ok(s.providers.every(p=>p.snapshot===null&&p.billingCycle==='unknown'));
   // 0.6.9 : plus aucun champ saisi à la main en dehors des quatre essentiels.
   for (const field of ['notes','statusMessage','reviewed','nextAmount','priceChangeDate']) assert.ok(s.providers.every(p=>!(field in p)),field);

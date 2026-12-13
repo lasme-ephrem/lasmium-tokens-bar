@@ -3,8 +3,7 @@
 // Canary des connecteurs. Par défaut (sans réseau) : vérifie les packs signés
 // embarqués et leurs invariants. Avec --live : lecture réelle en lecture seule
 // des APIs pour lesquelles une clé de test est fournie par l'environnement :
-//   LASMIUM_CANARY_OPENROUTER_KEY, LASMIUM_CANARY_DEEPSEEK_KEY,
-//   LASMIUM_CANARY_RUNINFRA_KEY
+//   LASMIUM_CANARY_OPENROUTER_KEY, LASMIUM_CANARY_DEEPSEEK_KEY
 // Aucune clé n'est écrite, journalisée ou incluse dans le rapport.
 
 const fs = require('node:fs/promises');
@@ -18,7 +17,6 @@ const ROOT = path.join(__dirname, '..');
 const LIVE_KEYS = {
   openrouter: 'LASMIUM_CANARY_OPENROUTER_KEY',
   deepseek: 'LASMIUM_CANARY_DEEPSEEK_KEY',
-  runinfra: 'LASMIUM_CANARY_RUNINFRA_KEY',
 };
 
 async function main(argv = process.argv.slice(2)) {
@@ -31,7 +29,7 @@ async function main(argv = process.argv.slice(2)) {
     dirs: [path.join(ROOT, 'assets', 'connector-packs')],
     publicKey,
     appVersion: packageJson.version,
-    providers: ['openrouter', 'deepseek', 'runinfra'],
+    providers: ['openrouter', 'deepseek'],
   });
   const report = { mode: live ? 'live' : 'fixtures', appVersion: packageJson.version, keySource: envFile.loaded ? '.local/canary.env' : 'environment', packs: [], errors: result.errors, checks: [] };
   let checked = 0;

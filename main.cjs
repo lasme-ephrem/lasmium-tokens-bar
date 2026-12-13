@@ -25,6 +25,7 @@ const { validatePatch, summary, daysUntil, isTracked, expireSubscriptions } = re
 const apiSpending = require('./lib/api-spending.cjs');
 const { fetchUsage } = require('./lib/connectors.cjs');
 const { createCredentialStore } = require('./lib/credential-store.cjs');
+const { removedProviderIds } = require('./lib/migrations.cjs');
 const { connectors, connectionInfo } = require('./lib/provider-catalog.cjs');
 const { deleteAccountProfile, deleteLegacyOllamaProfile } = require('./lib/account-browser.cjs');
 const accountBrowser = require('./lib/account-browser.cjs');
@@ -409,6 +410,7 @@ async function eraseAllData() {
     store.remove('temporary-account-browsers'),
     store.remove('state.before-subscription-removal.json'),
     store.remove('state.before-ollama-removal.json'),
+    store.remove('state.before-rightnow-removal.json'),
     store.remove('state.before-orca-balance-fix.json'),
     ...ERASABLE_CACHE_ENTRIES.map(name => store.remove(name)),
   ]);
@@ -652,6 +654,8 @@ else {
       await deleteLegacyOllamaProfile(dataDir).catch(() => logger.warn('Ancien profil Ollama verrouillé : il sera supprimé au prochain démarrage.'));
       const keyDocument = await store.readJSON('credentials.json');
       if (keyDocument) credentials.load(keyDocument);
+      // Clés API des services retirés (RightNow en 0.6.26) : effacées du disque.
+      await credentials.prune(removedProviderIds).catch(() => logger.warn('Clé d’un service retiré non effacée : nouvel essai au prochain démarrage.'));
       registerIpc();
       const webPreferences = { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, devTools: false };
       const windowBackground = windowBackgroundFor(state.settings.theme);

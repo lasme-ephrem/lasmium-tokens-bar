@@ -72,7 +72,7 @@ test('les totaux distinguent le mois en cours, le total depuis le début et les 
   assert.deepEqual(providerSpending(started, NOW), { currency: 'USD', thisMonth: 8, total: 8, topUps: 0 });
   assert.equal(providerSpending(api(), NOW), null);
   // Vue d'ensemble : dépenses du mois par devise et recharges payées du mois.
-  const euro = api({ id: 'runinfra', snapshot: snapshot(3, NOW.toISOString(), 'EUR') });
+  const euro = api({ id: 'openrouter', snapshot: snapshot(3, NOW.toISOString(), 'EUR') });
   startSpending(euro, 4, NOW);
   assert.deepEqual(spendingSummary([p, started, euro, api({ id: 'openrouter' }), { type: 'subscription' }], NOW),
     { month: { USD: 43, EUR: 4 }, tracked: 3, topUps: 2 });

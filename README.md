@@ -1,8 +1,8 @@
 # Lasmium TOKENS-HUB
 
-Application desktop Windows pour suivre les abonnements, quotas et crédits de **onze fournisseurs d’IA**. Un tableau de bord et un widget dans la zone de notification regroupent les abonnements et les API avec leurs ressources restantes et leurs dates de réinitialisation.
+Application desktop Windows pour suivre les abonnements, quotas et crédits de **dix fournisseurs d’IA**. Un tableau de bord et un widget dans la zone de notification regroupent les abonnements et les API avec leurs ressources restantes et leurs dates de réinitialisation.
 
-**Version 0.6.25 — 10 décembre 2026 :** **Claude intelligent** : le forfait Claude suit le compte (Pro ↔ Max, quotas et Hebdo Fable inclus) sans reconnexion, et le projet est nettoyé de son code mort et mieux rangé. Détails dans [CHANGELOG.md](CHANGELOG.md).
+**Version 0.6.26 — 13 décembre 2026 :** **RightNow retiré** (le service ne propose plus de modèles hébergés) : fiche, historique et clé API sont effacés au démarrage. Détails dans [CHANGELOG.md](CHANGELOG.md).
 
 L’historique complet des versions est dans [CHANGELOG.md](CHANGELOG.md) ; chaque publication est consignée dans [docs/validations/](docs/validations/).
 
@@ -35,14 +35,13 @@ Les pourcentages indiquent les **quotas restants**. Une valeur absente reste inc
 | Mistral Vibe | Compte dans Chrome ou Edge dédié (admin Mistral) | Usage Vibe inclus du mois et usage estimé |
 | OpenRouter | Clé de gestion (Management key) | Crédits achetés, consommés et restants |
 | DeepSeek Platform | Clé API | Solde dans sa devise USD/CNY |
-| RightNow (ex-RunInfra) | Clé d’espace de travail non restreinte (une clé RunInfra reste valable) | Solde, réservations et dépenses de période |
 
 Les connecteurs lisent les ressources ; ils ne lancent aucun modèle et n’achètent rien. Lire le solde d’une clé ne prouve pas ses droits d’inférence sur tous les modèles.
 
 ### Comportement des connexions
 
 - **Sessions conservées** : une session de compte web validée reste enregistrée tant que tu ne la déconnectes pas. Une lecture momentanément impossible ou un format de page inconnu conserve la connexion et le dernier relevé, affiche l’erreur et laisse le cycle de 5 minutes réessayer ; seule une déconnexion explicite efface la session.
-- **Cooldowns 429** : lorsqu’une clé API (OpenRouter, DeepSeek, RightNow) reçoit un 429, l’échéance est mémorisée dans l’état public (`state.apiCooldowns`, 100 entrées maximum) et respectée après redémarrage. L’erreur reste `API_RATE_LIMIT` avec l’heure de reprise.
+- **Cooldowns 429** : lorsqu’une clé API (OpenRouter, DeepSeek, OpenCode Go) reçoit un 429, l’échéance est mémorisée dans l’état public (`state.apiCooldowns`, 100 entrées maximum) et respectée après redémarrage. L’erreur reste `API_RATE_LIMIT` avec l’heure de reprise.
 - **Proxy Windows** : les appels API et la lecture directe Claude passent par `session.defaultSession.fetch`, donc par la configuration réseau et proxy de Windows (comme les fenêtres de l’application).
 - **Lectures bornées** : GET uniquement, redirections refusées, délai de 20 s, une seule reprise sur erreur réseau ou 502/503/504, `Retry-After` respecté et plafonné. Aucune estimation n’est inventée quand un format change : le dernier relevé est conservé avec un message.
 - **Diagnostic** : `npm run doctor` liste 17 contrôles. Deux seulement sont bloquants (dossier de données et chiffrement DPAPI) ; les autres sont des avertissements actionnables.
@@ -94,7 +93,7 @@ Pour une **API**, la fiche ne garde que la clé (onglet Connexion) et le **suivi
 - **Focus** : restauré après chaque rendu (navigation, filtres, fiches, synchronisation) ; sélection de texte préservée.
 - **ARIA** : navigation nommée, `aria-current`, onglets de fiche `role="tab"`, jauges `role="meter"` avec valeur textuelle, zone `aria-live` pour les annonces, `role="alert"` sur les erreurs de formulaire.
 - **Mouvement** : `prefers-reduced-motion` neutralise les transitions ; `forced-colors` renforce les bordures.
-- **Widget** : fenêtre **360 × 660 px**, une ligne verticale par fournisseur avec toutes ses fenêtres (Claude, Antigravity) et **tous les soldes API** ; icônes 18 px, chip de niveau et valeurs colorées ; les onze fournisseurs tiennent sans défilement (barre fine de 5 px seulement si la fenêtre est réduite ou la police agrandie). Une information unique reste sur la ligne d'en-tête.
+- **Widget** : fenêtre **360 × 660 px**, une ligne verticale par fournisseur avec toutes ses fenêtres (Claude, Antigravity) et **tous les soldes API** ; icônes 18 px, chip de niveau et valeurs colorées ; les dix fournisseurs tiennent sans défilement (barre fine de 5 px seulement si la fenêtre est réduite ou la police agrandie). Une information unique reste sur la ligne d'en-tête.
 - **Version** : affichée dynamiquement depuis l’IPC `app:info` (`app.getVersion()`), jamais codée en dur.
 
 ## Données et confidentialité
@@ -111,7 +110,7 @@ Pour une **API**, la fiche ne garde que la clé (onglet Connexion) et le **suivi
 - **Dossier de données** : à chaque démarrage, son héritage ACL est retiré et seuls l’utilisateur courant et `SYSTEM` y ont accès (`icacls`). Un échec produit un avertissement, jamais un blocage.
 - **Sessions web** : chaque fournisseur utilise un profil ou une partition isolés. Les navigateurs de connexion sont pilotés par un **pipe local** (`--remote-debugging-pipe`) ; aucun port TCP de débogage n’est ouvert par les lecteurs de comptes. Un port local n’existe qu’en **mode diagnostic explicite** (`--remote-debugging-port`), utilisé par `npm run verify:connections` et `npm run update:portable`.
 - **Purge au démarrage** : fichiers `.tmp` interrompus, port de diagnostic obsolète (sauf en mode diagnostic), sauvegardes de migration au-delà des trois plus récentes, profils de navigateur temporaires orphelins.
-- **Historique** : plafonné à **20 000 relevés** (≈ 7 jours à onze fournisseurs avec l’actualisation de 5 minutes) ; les plus anciens sont purgés.
+- **Historique** : plafonné à **20 000 relevés** (≈ 7 jours à dix fournisseurs avec l’actualisation de 5 minutes) ; les plus anciens sont purgés.
 - **Export** : document JSON autonome `{ app, version, exportedAt, inventory, settings, manualResets, history }`, **sans** session, sans identité et sans empreinte de clé. La restauration depuis l’export n’est pas proposée.
 - **Effacer mes données** (Réglages, double confirmation) : supprime `state.json`, `credentials.json`, les profils de navigateur, les sauvegardes et les caches, puis réinitialise l’inventaire. Refusé pendant une synchronisation.
 - **Télémétrie** : aucune. Lasmium TOKENS-HUB n’envoie aucune donnée d’usage à un serveur Lasmium TOKENS-HUB.

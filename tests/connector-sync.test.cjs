@@ -244,7 +244,7 @@ test('syncAll synchronise seulement les services suivis et connectés, transmet 
   const providers = [
     makeProvider('openrouter'),
     makeProvider('deepseek', { subscriptionStatus: 'paused' }),
-    makeProvider('runinfra', { connected: false }),
+    makeProvider('opencode-go', { connected: false }),
     makeProvider('grok', { accountSession: { kind: 'subscription-browser' } }),
   ];
   const h = harness({

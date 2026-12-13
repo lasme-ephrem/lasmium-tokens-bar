@@ -52,10 +52,10 @@ test('tamper, signature absente, endpoint non HTTPS et minApp futur sont refusé
   await writePack(bundled, 'tampered.json', tampered);
   await writePack(bundled, 'unsigned.json', pack());
   await writePack(bundled, 'http.json', signed(pack({ provider: 'deepseek', endpoint: 'http://api.deepseek.com/user/balance' })));
-  await writePack(bundled, 'future.json', signed(pack({ provider: 'runinfra', minApp: '9.0.0' })));
+  await writePack(bundled, 'future.json', signed(pack({ provider: 'opencode-go', minApp: '9.0.0' })));
   const result = await loadPacks({
     dirs: [bundled], publicKey: publicPem, appVersion: '0.4.0',
-    providers: ['openrouter', 'deepseek', 'runinfra'],
+    providers: ['openrouter', 'deepseek', 'opencode-go'],
   });
   assert.deepEqual([...result.packs.keys()], ['openrouter']);
   assert.equal(result.errors.length, 4);

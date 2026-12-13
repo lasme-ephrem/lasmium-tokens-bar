@@ -116,7 +116,10 @@ async function main() {
   // Ollama retiré en 0.6.22 : une fiche historique (0.6.21) doit disparaître au
   // démarrage, avec son relevé, et laisser une copie intégrale.
   initial.providers.push({ id: 'ollama', name: 'Ollama', type: 'subscription', active: true, subscriptionStatus: 'expired', accountSession: { kind: 'ollama-credits' }, snapshot: { source: 'api', updatedAt: '2026-11-01T10:00:00.000Z', connectorVersion: 'ollama-monthly-credits-v1', planTier: 'free', balances: [], quotaRemaining: 100 } });
-  initial.history = [{ id: 'legacy-ollama', providerId: 'ollama', quotaRemaining: 100 }];
+  // RightNow retiré en 0.6.26 : fiche, relevé et clé API disparaissent aussi.
+  initial.providers.push({ id: 'runinfra', name: 'RightNow', type: 'api', active: true, snapshot: { source: 'api', updatedAt: '2026-12-01T10:00:00.000Z', connectorVersion: 'runinfra-api-v1', balances: [{ currency: 'USD', remaining: 3.49 }], quotaRemaining: null } });
+  initial.history = [{ id: 'legacy-ollama', providerId: 'ollama', quotaRemaining: 100 }, { id: 'legacy-rightnow', providerId: 'runinfra', balances: [{ currency: 'USD', remaining: 3.49 }] }];
+  await fs.writeFile(path.join(dataDir, 'credentials.json'), JSON.stringify({ runinfra: 'Y2xlLXJldGlyZWU=' }));
   await fs.writeFile(path.join(dataDir, 'state.json'), JSON.stringify(initial));
 
   desktop = await launch(dataDir, home);
@@ -156,7 +159,7 @@ async function main() {
   assert.equal(brandLogo.loaded, true, 'le logo Lasmium doit être chargé');
   assert.ok(brandLogo.width >= 32, `logo Lasmium trop petit : ${brandLogo.width}px`);
   assert.equal(await page.title(), 'Lasmium TOKENS-HUB');
-  assert.equal(await page.locator('.cards .card').count(), 11);
+  assert.equal(await page.locator('.cards .card').count(), 10);
   // Recommandations/ordre de consommation retirés (T16) : aucun panneau, action ni
   // texte de stratégie dans le tableau de bord.
   assert.equal(await page.locator('.strategy-panel, .strategy-current, .strategy-next, .strategy-api, .strategy-details, #strategy-form, [data-action="strategy-settings"]').count(), 0);
@@ -220,13 +223,13 @@ async function main() {
   assert.equal(await page.locator('.data-table tbody tr').count(), 8);
   await page.screenshot({ path: path.join(results, 'subscriptions.png'), fullPage: true });
   await page.locator('[data-nav="connections"]').click();
-  assert.equal(await page.locator('.connection-card').count(), 11);
+  assert.equal(await page.locator('.connection-card').count(), 10);
   assert.equal(await page.locator('.health-panel').count(), 1);
-  assert.equal(await page.locator('.health-row').count(), 11);
+  assert.equal(await page.locator('.health-row').count(), 10);
   assert.match(await page.locator('.health-panel').innerText(), /Santé des connexions/);
   assert.match(await page.locator('.health-packs').innerText(), /Packs signés actifs/);
   const packState = await page.evaluate(() => window.lasmium.getState());
-  assert.equal(packState.connectorPacks.length, 3);
+  assert.equal(packState.connectorPacks.length, 2);
   assert.ok(packState.connectorPacks.every(pack => pack.version && pack.parserVersion));
   assert.equal(packState.connectorPackErrors.length, 0);
   await page.screenshot({ path: path.join(results, 'connections.png'), fullPage: true });
@@ -235,7 +238,7 @@ async function main() {
   assert.equal(await page.locator('.cards .card').count(), 1);
   await page.locator('#search').fill('');
   await page.locator('[data-filter="api"]').click();
-  assert.equal(await page.locator('.cards .card').count(), 3);
+  assert.equal(await page.locator('.cards .card').count(), 2);
   await page.locator('[data-filter="all"]').click();
 
   // ------------------------------------------------------------------ *
@@ -392,20 +395,20 @@ async function main() {
   assert.ok((await page.locator('.data-table').innerText()).includes('94,50'));
   await page.screenshot({ path: path.join(results, 'history.png'), fullPage: true });
   await page.locator('[data-nav="connections"]').first().click();
-  // Second connecteur API : RightNow, ex-RunInfra (clé d'espace de travail).
+  // Second connecteur API : DeepSeek.
   await desktop.evaluate(() => {
     process.mainModule.require('electron').session.defaultSession.fetch = async url => {
-      if (url === 'https://api.rightnowai.co/v1/credits') return { ok: true, json: async () => ({ object: 'credits', currency: 'usd', balance_cents: 5476, available_cents: 5476, held_cents: 34, period: { spent_cents: 1500 } }) };
+      if (url === 'https://api.deepseek.com/user/balance') return { ok: true, json: async () => ({ balance_infos: [{ currency: 'USD', total_balance: '54.76' }] }) };
       throw new Error('Unexpected endpoint');
     };
   });
-  await openProvider(page, 'runinfra', 'connection');
-  await page.locator('#api-key').fill('test-secret-runinfra');
+  await openProvider(page, 'deepseek', 'connection');
+  await page.locator('#api-key').fill('test-secret-deepseek');
   await page.locator('#connection-form button[type="submit"]').click();
   await page.waitForSelector('.connection-success');
-  const connectedRuninfra = await page.evaluate(() => window.lasmium.getState());
-  assert.equal(connectedRuninfra.providers.find(p => p.id === 'runinfra').snapshot.balances[0].remaining, 54.76);
-  assert.equal(connectedRuninfra.providers.find(p => p.id === 'runinfra').connected, true);
+  const connectedDeepSeek = await page.evaluate(() => window.lasmium.getState());
+  assert.equal(connectedDeepSeek.providers.find(p => p.id === 'deepseek').snapshot.balances[0].remaining, 54.76);
+  assert.equal(connectedDeepSeek.providers.find(p => p.id === 'deepseek').connected, true);
   assert.ok(!(await fs.readFile(path.join(dataDir, 'credentials.json'), 'utf8')).includes('test-secret'));
   await page.locator('[data-action="disconnect"]').click();
   await page.waitForFunction(() => !document.querySelector('.connection-success'));
@@ -433,6 +436,12 @@ async function main() {
   assert.equal((await page.evaluate(() => window.lasmium.getHistory())).some(entry => entry.providerId === 'ollama'), false, 'le relevé Ollama ne reste pas dans l’historique');
   const ollamaBackup = JSON.parse(await fs.readFile(path.join(dataDir, 'state.before-ollama-removal.json'), 'utf8'));
   assert.equal(ollamaBackup.providers.some(p => p.id === 'ollama'), true, 'copie intégrale avant retrait');
+  // RightNow retiré en 0.6.26 : fiche, historique et clé API effacés.
+  assert.equal(await page.locator('[data-open="runinfra"]').count(), 0);
+  assert.equal(ollamaRemoved.providers.some(p => p.id === 'runinfra'), false);
+  assert.equal((await page.evaluate(() => window.lasmium.getHistory())).some(entry => entry.providerId === 'runinfra'), false);
+  assert.equal(ollamaBackup.providers.some(p => p.id === 'runinfra'), true, 'RightNow figure dans la copie');
+  assert.equal(Object.hasOwn(JSON.parse(await fs.readFile(path.join(dataDir, 'credentials.json'), 'utf8')), 'runinfra'), false, 'la clé RightNow est effacée du disque');
   await page.locator('[data-nav="overview"]').click();
   assert.ok((await router.innerText()).includes('74,50'));
   // Un échec de rafraîchissement (429) conserve le dernier relevé valide.
@@ -491,7 +500,7 @@ async function main() {
   }
   const exportedDocument = JSON.parse(exported);
   assert.equal(exportedDocument.version, packageJson.version);
-  assert.equal(exportedDocument.inventory.length, 11);
+  assert.equal(exportedDocument.inventory.length, 10);
   assert.equal(exportedDocument.history.length, historyCountBeforeExport);
   // L'ordre de consommation a été retiré : l'export ne contient plus `strategy`.
   assert.equal('strategy' in exportedDocument, false);
@@ -558,11 +567,11 @@ const fontBytes = await fs.readFile(fontFile);
     return quickWindow.getBounds();
   });
   assert.ok(Math.abs(quickBounds.width - 360) <= 4 && Math.abs(quickBounds.height - 660) <= 4, `taille de fenêtre inattendue : ${JSON.stringify(quickBounds)}`);
-  assert.equal(await quick.locator('.quick-row').count(), 11);
+  assert.equal(await quick.locator('.quick-row').count(), 10);
   // Ordre de l'inventaire : abonnements en tête, puis API (aucun classement).
-  assert.deepEqual(await quick.locator('.quick-row').evaluateAll(rows => rows.map(row => row.dataset.provider)), ['openai', 'claude', 'grok', 'antigravity', 'zai', 'opencode-go', 'copilot', 'mistral-vibe', 'openrouter', 'deepseek', 'runinfra']);
+  assert.deepEqual(await quick.locator('.quick-row').evaluateAll(rows => rows.map(row => row.dataset.provider)), ['openai', 'claude', 'grok', 'antigravity', 'zai', 'opencode-go', 'copilot', 'mistral-vibe', 'openrouter', 'deepseek']);
   assert.deepEqual(await quick.locator('.quick-group-title').allTextContents(), ['Abonnements', 'API']);
-  assert.match(await quick.locator('.quick-count').innerText(), /11 comptes · 8 abonnements · 3 API/);
+  assert.match(await quick.locator('.quick-count').innerText(), /10 comptes · 8 abonnements · 2 API/);
   assert.match(await quick.locator('.quick-refresh-status').innerText(), /Actualisation désactivée/);
   // Aucune recommandation/ordre de consommation ni ancien classement dans le widget.
   assert.equal(await quick.locator('.quick-strategy, .quick-api, .quick-api-providers, [data-api-provider], .quick-columns').count(), 0);
@@ -587,7 +596,7 @@ const fontBytes = await fs.readFile(fontFile);
   const quickIcons = await quick.locator('.quick-provider .logo img').evaluateAll(images => images
     .filter(image => image.offsetParent !== null)
     .map(image => ({ width: image.getBoundingClientRect().width, height: image.getBoundingClientRect().height, loaded: image.complete && image.naturalWidth > 0 })));
-  assert.equal(quickIcons.length, 11);
+  assert.equal(quickIcons.length, 10);
   for (const providerIcon of quickIcons) {
     assert.ok(providerIcon.loaded, 'icône de fournisseur non chargée');
     assert.ok(providerIcon.width >= 14 && providerIcon.width <= 22, `icône non rendue à ~18 px : ${providerIcon.width}`);
@@ -609,7 +618,7 @@ const fontBytes = await fs.readFile(fontFile);
   await quick.screenshot({ path: path.join(results, 'quick.png') });
   // Niveau toujours textuel, une information par fenêtre, aucun « +N ».
   const quickLevels = await quick.locator('.quick-level').allTextContents();
-  assert.equal(quickLevels.length, 11);
+  assert.equal(quickLevels.length, 10);
   for (const quickLevel of quickLevels) assert.match(quickLevel, /Épuisé|Critique|Bas|Suffisant|Indisponible/);
   // Chips T19 : classe .level-pill + .quick-level, texte visible et title explicite.
   const quickChips = await quick.locator('.quick-level').evaluateAll(chips => chips.map(chip => ({
@@ -731,9 +740,9 @@ const fontBytes = await fs.readFile(fontFile);
     renderQuick();
   });
   assert.equal(await quick.locator('[data-provider="zai"]').count(), 0);
-  assert.equal(await quick.locator('.quick-row').count(), 10);
+  assert.equal(await quick.locator('.quick-row').count(), 9);
   await quick.evaluate(() => { state = globalThis.widgetOriginalState; delete globalThis.widgetOriginalState; renderQuick(); });
-  assert.equal(await quick.locator('.quick-row').count(), 11);
+  assert.equal(await quick.locator('.quick-row').count(), 10);
   // Défilement fin uniquement en cas de dépassement : hauteur réduite 360×320.
   await desktop.evaluate(({ BrowserWindow }) => {
     const quickWindow = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('mode=quick'));
@@ -770,10 +779,11 @@ const fontBytes = await fs.readFile(fontFile);
     page = 'overview'; filter = 'all'; query = '';
     state = structuredClone(state);
     const stamp = new Date().toISOString();
-    for (const [id, remaining] of [['openrouter', 0], ['deepseek', 2], ['runinfra', 5]]) {
+    for (const [id, remaining] of [['openrouter', 0], ['deepseek', 2]]) {
       const p = state.providers.find(p => p.id === id);
       Object.assign(p, { active: true, connected: true, error: null, snapshot: { source: 'api', updatedAt: stamp, balances: [{ currency: 'USD', remaining }], quotaRemaining: null } });
     }
+    Object.assign(state.providers.find(p => p.id === 'copilot'), { active: true, connected: true, error: null, snapshot: { source: 'api', updatedAt: stamp, balances: [], quotaWindows: [{ label: 'Mois', remaining: 20 }] } });
     const p = state.providers.find(p => p.id === 'antigravity');
     Object.assign(p, { active: true, connected: true, error: null, snapshot: { source: 'api', updatedAt: stamp, balances: [], quotaWindows: [
       { label: 'Gemini · Semaine', remaining: 0 }, { label: 'Gemini · 5 heures', remaining: 10 },
@@ -790,7 +800,7 @@ const fontBytes = await fs.readFile(fontFile);
   assert.match(await quick.locator('[data-provider="openrouter"]').getAttribute('class'), /resource-empty/);
   assert.match(await quick.locator('[data-provider="openrouter"] .quick-level').innerText(), /Épuisé/);
   assert.match(await quick.locator('[data-provider="deepseek"] .quick-level').innerText(), /Critique/);
-  assert.match(await quick.locator('[data-provider="runinfra"] .quick-level').innerText(), /Bas/);
+  assert.match(await quick.locator('[data-provider="copilot"] .quick-level').innerText(), /Bas/);
   // Antigravity : le chip de ligne est le niveau agrégé (Critique), mais chaque
   // fenêtre épuisée reste lisible dans sa propre ligne (Gemini · Hebdo 0 %).
   assert.match(await quick.locator('[data-provider="antigravity"] .quick-level').innerText(), /Critique/);
@@ -812,7 +822,7 @@ const fontBytes = await fs.readFile(fontFile);
   assert.equal(openrouterNegativeColor, openrouterCardColor);
   // Aucun ancien hook de widget ni barre de jauge.
   assert.equal(await quick.locator('.quick-quota, .quick-period, .quick-period-status, .quick-resource-status, .quick-freshness, .meter').count(), 0);
-  for (const [id, level] of [['openrouter', 'empty'], ['deepseek', 'critical'], ['runinfra', 'low']]) {
+  for (const [id, level] of [['openrouter', 'empty'], ['deepseek', 'critical'], ['copilot', 'low']]) {
     assert.equal(await quick.locator(`[data-provider="${id}"].resource-${level}`).count(), 1);
     assert.equal(await page.locator(`.card.resource-${level}:has([data-open="${id}"])`).count(), 1);
   }
@@ -1067,7 +1077,7 @@ const fontBytes = await fs.readFile(fontFile);
   await page.locator('[data-action="erase-data"]').click();
   await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('Données effacées'));
   const erased = await page.evaluate(() => window.lasmium.getState());
-  assert.equal(erased.providers.length, 11);
+  assert.equal(erased.providers.length, 10);
   assert.equal(erased.historyCount, 0);
   assert.equal(erased.providers.every(p => !p.connected), true);
   assert.equal(await page.evaluate(async () => (await window.lasmium.getHistory()).length), 0);
@@ -1077,10 +1087,10 @@ const fontBytes = await fs.readFile(fontFile);
     await assert.rejects(fs.access(path.join(dataDir, name)), { code: 'ENOENT' }, `${name} doit être supprimé`);
   }
   const erasedState = JSON.parse(await fs.readFile(path.join(dataDir, 'state.json'), 'utf8'));
-  assert.equal(Array.isArray(erasedState.providers) && erasedState.providers.length, 11);
+  assert.equal(Array.isArray(erasedState.providers) && erasedState.providers.length, 10);
   assert.deepEqual(erasedState.history, []);
   await desktop.close(); desktop = null;
-  console.log('PASS: marque Lasmium TOKENS-HUB, logo, thèmes clair/sombre/système, version dynamique, app:info, erase-data, recommandations retirées, inventaire 11 fournisseurs (OrcaRouter et Ollama retirés), recherche/filtres, fiche abonnement à quatre champs (mensuel/annuel/paiement unique, échéance à vérifier, fin et réactivation), suivi des dépenses API (recharge détectée, crédit offert), historique, clés chiffrées, course connect/disconnect, reprise transitoire, cooldown persistant, Claude via Claude Code, lecteurs DOM réels, santé des connexions (11 lignes, états typés, dérive SCHEMA_DRIFT sans écraser le dernier relevé), packs signés (3) et sauvegarde d’état, polices Inter + Sora (fichiers+OFL+chargement dashboard/widget, tabular-nums), libellés Hebdo/Horaire/Hebdo Fable/Hebdo Argon et chips, widget vertical Lasmium 360×660 (11 lignes, une information par fenêtre, soldes multi-devises, sans défilement ; scroll fin à 320), niveaux textuels, tray, redémarrage, Antigravity, export nettoyé.');
+  console.log('PASS: marque Lasmium TOKENS-HUB, logo, thèmes clair/sombre/système, version dynamique, app:info, erase-data, recommandations retirées, inventaire 10 fournisseurs (OrcaRouter, Ollama et RightNow retirés, clé comprise), recherche/filtres, fiche abonnement à quatre champs (mensuel/annuel/paiement unique, échéance à vérifier, fin et réactivation), suivi des dépenses API (recharge détectée, crédit offert), historique, clés chiffrées, course connect/disconnect, reprise transitoire, cooldown persistant, Claude via Claude Code, lecteurs DOM réels, santé des connexions (10 lignes, états typés, dérive SCHEMA_DRIFT sans écraser le dernier relevé), packs signés (2) et sauvegarde d’état, polices Inter + Sora (fichiers+OFL+chargement dashboard/widget, tabular-nums), libellés Hebdo/Horaire/Hebdo Fable/Hebdo Argon et chips, widget vertical Lasmium 360×660 (10 lignes, une information par fenêtre, soldes multi-devises, sans défilement ; scroll fin à 320), niveaux textuels, tray, redémarrage, Antigravity, export nettoyé.');
 }
 
 // Un smoke en échec se termine toujours : fermeture d'Electron bornée à 15 s,

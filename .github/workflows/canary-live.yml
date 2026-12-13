@@ -21,5 +21,4 @@ jobs:
         env:
           LASMIUM_CANARY_OPENROUTER_KEY: ${{ secrets.LASMIUM_CANARY_OPENROUTER_KEY }}
           LASMIUM_CANARY_DEEPSEEK_KEY: ${{ secrets.LASMIUM_CANARY_DEEPSEEK_KEY }}
-          LASMIUM_CANARY_RUNINFRA_KEY: ${{ secrets.LASMIUM_CANARY_RUNINFRA_KEY }}
         run: npm run connectors:canary:live

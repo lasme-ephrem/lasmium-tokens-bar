@@ -10,7 +10,7 @@ const FIXTURES = path.join(__dirname, 'fixtures', 'connectors');
 
 test('les réponses HTTP enregistrées sont rejouées et validées par le contrat', async () => {
   const fixtures = await loadFixtures(FIXTURES);
-  assert.ok(fixtures.length >= 3);
+  assert.ok(fixtures.length >= 2);
   const providers = new Set();
   for (const fixture of fixtures) {
     const snapshot = replayFixture(fixture, parseResponse);
@@ -20,7 +20,7 @@ test('les réponses HTTP enregistrées sont rejouées et validées par le contra
     compareFixture(snapshot, fixture.expect);
     assert.doesNotThrow(() => validateSnapshot(fixture.provider, snapshot), fixture.name);
   }
-  assert.deepEqual([...providers].sort(), ['deepseek', 'openrouter', 'runinfra']);
+  assert.deepEqual([...providers].sort(), ['deepseek', 'openrouter']);
 });
 
 test('une fixture de dérive est refusée avant de remplacer un relevé', () => {

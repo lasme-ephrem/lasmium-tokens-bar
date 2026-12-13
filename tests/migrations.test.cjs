@@ -107,7 +107,7 @@ test('Removing unused providers preserves remaining subscriptions, remaining bal
   const before = structuredClone(original);
   const result = removeUnusedProviders(original);
   assert.equal(result.changed, true);
-  assert.equal(result.state.providers.length, 11);
+  assert.equal(result.state.providers.length, 10);
   assert.deepEqual(result.state.providers, before.providers.filter(p => !['tokenrouter', 'opencode-zen', 'qwen'].includes(p.id)));
   assert.ok(result.state.providers.some(p => p.id === 'opencode-go'), 'un abonnement réintroduit n’est jamais purgé');
   assert.ok(result.state.history.some(entry => entry.providerId === 'opencode-go'), 'son historique est conservé lui aussi');
@@ -123,7 +123,7 @@ test('Removing Gemini web preserves other accounts and drops the obsolete strate
   state.strategy={enabled:false,contributor:false,inputTokens:4321,disabledRoutes:['openrouter:luna'],subscriptionModels:{gemini:'geminiFlash',ollama:'kimi','antigravity-gemini':'geminiFlash'}};
   const before=structuredClone(state), result=removeUnusedProviders(state);
   assert.equal(result.changed,true);
-  assert.equal(result.state.providers.length,11);
+  assert.equal(result.state.providers.length,10);
   assert.deepEqual(result.state.providers,before.providers.filter(p=>p.id!=='gemini'));
   assert.deepEqual(result.state.history,[before.history[1]]);
   // La fonctionnalité d'ordre de consommation est retirée : le champ disparaît.
@@ -158,27 +158,28 @@ test('Adding Claude to older inventory preserves account settings, history and u
   state.history=[{providerId:'zai',quotaRemaining:21}];
   const before=structuredClone(state), result=addClaude(state);
   assert.equal(result.changed,true);
-  assert.equal(result.state.providers.length,11);
+  assert.equal(result.state.providers.length,10);
   assert.deepEqual(result.state.providers.filter(p=>p.id!=='claude'),before.providers);
   assert.deepEqual(result.state.history,before.history);
   assert.deepEqual(result.state.settings,before.settings);
   assert.equal(addClaude(result.state).changed,false);
 });
 
-test('0.6.19 : RunInfra devient RightNow sans toucher à la clé, au relevé ni à l’historique', () => {
-  const state = createSeed();
-  const runinfra = state.providers.find(p => p.id === 'runinfra');
-  Object.assign(runinfra, { name: 'RunInfra', monogram: 'R', color: '#efa793', active: true, snapshot: { balances: [{ currency: 'USD', remaining: 5.97 }] }, spending: { startAmount: 5 } });
-  state.history = [{ providerId: 'runinfra', balances: [{ remaining: 5.97 }] }];
-  const before = structuredClone(state), result = normalizeProviderPresentation(state);
+test('RightNow (ex-RunInfra) est retiré en 0.6.26 avec son historique, sa santé et ses cooldowns ; le reste est conservé', () => {
+  const original = createSeed();
+  original.providers.push({ id: 'runinfra', name: 'RightNow', type: 'api', active: true, snapshot: { source: 'api', connectorVersion: 'runinfra-api-v1', balances: [{ currency: 'USD', remaining: 3.49 }] } });
+  original.history = [{ providerId: 'runinfra', balances: [{ remaining: 3.49 }] }, { providerId: 'deepseek', balances: [{ remaining: 8.43 }] }];
+  original.connectorHealth = { runinfra: { state: 'ok' }, deepseek: { state: 'ok' } };
+  original.apiCooldowns = { 'runinfra:empreinte': 1, 'deepseek:empreinte': 2 };
+  const before = structuredClone(original), result = removeUnusedProviders(original);
   assert.equal(result.changed, true);
-  const after = result.state.providers.find(p => p.id === 'runinfra');
-  assert.deepEqual({ name: after.name, monogram: after.monogram, color: after.color }, { name: 'RightNow', monogram: 'RN', color: '#76b900' });
-  assert.deepEqual({ ...after, name: 'RunInfra', monogram: 'R', color: '#efa793' }, before.providers.find(p => p.id === 'runinfra'));
-  assert.deepEqual(result.state.history, before.history);
-  assert.deepEqual(state, before);
-  assert.equal(normalizeProviderPresentation(result.state).changed, false);
-  assert.equal(createSeed().providers.find(p => p.id === 'runinfra').name, 'RightNow');
+  assert.deepEqual(result.state.providers, before.providers.filter(p => p.id !== 'runinfra'));
+  assert.deepEqual(result.state.history, [before.history[1]]);
+  assert.deepEqual(result.state.connectorHealth, { deepseek: { state: 'ok' } });
+  assert.deepEqual(result.state.apiCooldowns, { 'deepseek:empreinte': 2 });
+  assert.deepEqual(original, before);
+  assert.equal(removeUnusedProviders(result.state).changed, false);
+  assert.equal(createSeed().providers.some(p => p.id === 'runinfra'), false, 'plus proposé aux nouvelles installations');
 });
 
 test('Provider presentation migration reorders subscriptions and renames without touching accounts or usage', () => {
