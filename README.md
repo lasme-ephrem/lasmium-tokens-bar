@@ -2,7 +2,7 @@
 
 Application desktop Windows pour suivre les abonnements, quotas et crédits de **dix fournisseurs d’IA**. Un tableau de bord et un widget dans la zone de notification regroupent les abonnements et les API avec leurs ressources restantes et leurs dates de réinitialisation.
 
-**Version 0.6.26 — 13 décembre 2026 :** **RightNow retiré** (le service ne propose plus de modèles hébergés) : fiche, historique et clé API sont effacés au démarrage. Détails dans [CHANGELOG.md](CHANGELOG.md).
+**Version 0.6.27 — 16 décembre 2026 :** **Mistral Vibe réparé** : la console Mistral affiche désormais l’usage Vibe inclus en « % utilisé » ; Lasmium le relit, avec la remise à zéro du 1er du mois. Détails dans [CHANGELOG.md](CHANGELOG.md).
 
 L’historique complet des versions est dans [CHANGELOG.md](CHANGELOG.md) ; chaque publication est consignée dans [docs/validations/](docs/validations/).
 

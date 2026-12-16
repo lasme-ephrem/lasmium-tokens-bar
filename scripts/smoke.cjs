@@ -988,10 +988,11 @@ const fontBytes = await fs.readFile(fontFile);
     const { accounts, inspectSubscriptionPage } = process.mainModule.require('./lib/subscription-accounts.cjs');
     const isolated = session.fromPartition('subscription-dom-test');
     // Chaque portail a son format : pourcentage (Grok, Z.ai), compteur de
-    // crédits (Copilot) ou montants en euros (Mistral Vibe).
+    // crédits (Copilot) ou pourcentage utilisé (Mistral Vibe).
     const generic = '<main><section role="dialog"><h2>Usage</h2><h3>5 hour usage limit</h3><p>80% remaining</p><h3>Weekly usage limit</h3><p>35% used</p></section></main>';
     const copilot = '<main><h2>Usage</h2><p>Included usage</p><p>1,392 / 20,000 AI credits</p></main>';
-    const mistral = '<main><h1>Abonnement</h1><p>Usage de Vibe inclus</p><p>0,09 €</p><p>255 €</p></main>';
+    // Mistral Vibe : page de décembre 2026, crédit API puis Vibe en « % utilisé ».
+    const mistral = "<main><h1>Abonnement</h1><p>Utilisation incluse de l'API</p><p>37 % utilisé</p><p>Usage de Vibe inclus</p><p>Allocation incluse pour Vibe.</p><p>12,5 % utilisé</p><p>Réinitialisation dans 15 jours</p><p>PRIX ESTIMÉ</p><p>14,99 €</p></main>";
     isolated.protocol.handle('https', request => {
       const host = new URL(request.url).hostname;
       const body = host === 'github.com' ? copilot : host === 'admin.mistral.ai' ? mistral : generic;
@@ -1011,7 +1012,7 @@ const fontBytes = await fs.readFile(fontFile);
   for (const { id, result } of readings) {
     assert.equal(result.authenticated, true, id);
     if (id === 'copilot') assert.deepEqual(result.windows.map(window => [window.label, window.remaining]), [['Mois', 93.04]]);
-    else if (id === 'mistral-vibe') assert.deepEqual(result.windows.map(window => [window.label, window.remaining]), [['Mois', 99.96]]);
+    else if (id === 'mistral-vibe') assert.deepEqual(result.windows.map(window => [window.label, window.remaining]), [['Mois', 87.5]]);
     else { assert.equal(result.windows.length, 2, id); assert.equal(result.windows[1].remaining, 65, id); }
   }
   const grokReading = await desktop.evaluate(async ({ BrowserWindow, session }) => {

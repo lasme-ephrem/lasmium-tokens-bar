@@ -576,6 +576,43 @@ test('Mistral Vibe converts the included Vibe allowance of the month', () => {
   }
 });
 
+// Page réelle de décembre 2026 : les deux forfaits inclus (API puis Vibe)
+// affichent « X % utilisé » et un délai de remise à zéro, plus aucun montant.
+const MISTRAL_DECEMBER_2026 = [
+  'Abonnement', 'ABONNEMENT ACTUEL', 'Pro', 'Actif',
+  'FORFAIT MENSUEL INCLUS', 'Ces forfaits sont inclus avec votre abonnement.',
+  "Utilisation incluse de l'API", "Crédit inclus pour l'usage de l'API. Se réinitialise le premier jour de chaque mois calendaire.",
+  '37 % utilisé', 'Réinitialisation dans 15 jours',
+  'Usage de Vibe inclus', 'Allocation incluse pour Vibe. Se réinitialise le premier jour de chaque mois civil.',
+  '{VIBE}', '{RESET}',
+  'PAY-AS-YOU-GO & PLAFOND DE DÉPENSES', 'API Pay-As-You-Go', 'PRIX ESTIMÉ', 'Abonnement', '14,99 €', '-14,99 €', '0 €',
+].join('\n');
+const mistralPage = (vibe, reset) => MISTRAL_DECEMBER_2026.replace('{VIBE}', vibe).replace('{RESET}', reset);
+const daysToFirstOfNextMonth = () => {
+  const now = new Date();
+  return Math.round((Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1) - now.getTime()) / 86400000);
+};
+
+test('Mistral Vibe reads the « X % utilisé » allowance of the December 2026 page, never the API credit', () => {
+  const now = new Date();
+  const firstOfNextMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
+  const snapshot = parseAccountUsage('mistral-vibe', inspect('mistral-vibe', mistralPage('12,5 % utilisé', `Réinitialisation dans ${daysToFirstOfNextMonth()} jours`)));
+  assert.deepEqual(snapshot.quotaWindows.map(w => [w.label, w.remaining]), [['Mois', 87.5]], 'Vibe et non le crédit API (37 %)');
+  assert.equal(snapshot.resetAt, firstOfNextMonth, 'le 1er du mois civil suivant, confirmé par le délai affiché');
+  // Cas réel du 16 décembre 2026 : rien de consommé.
+  assert.deepEqual(inspect('mistral-vibe', mistralPage('0 % utilisé', 'Réinitialisation dans 15 jours')).windows.map(w => w.remaining), [100]);
+  assert.deepEqual(inspect('mistral-vibe', mistralPage('100 % utilisé', '')).windows.map(w => w.remaining), [0]);
+  // Un délai incohérent ne fabrique pas de date.
+  assert.equal(inspect('mistral-vibe', mistralPage('10 % utilisé', 'Réinitialisation dans 90 jours')).windows[0].resetAt, null);
+  // Page en anglais.
+  assert.deepEqual(inspect('mistral-vibe', 'Included Vibe usage\nAllowance included for Vibe.\n25% used\nResets in 3 days').windows.map(w => w.remaining), [75]);
+  // Bloc Vibe sans pourcentage : le pourcentage du crédit API n'est jamais emprunté.
+  assert.deepEqual(inspect('mistral-vibe', mistralPage('', '')).windows, []);
+  assert.deepEqual(inspect('mistral-vibe', 'Usage de Vibe inclus\nAllocation incluse pour Vibe.\nPAY-AS-YOU-GO\n40 % utilisé').windows, []);
+  for (const bad of ['140 % utilisé', '-5 % utilisé']) assert.deepEqual(inspect('mistral-vibe', mistralPage(bad, '')).windows, [], bad);
+  assert.equal(inspect('mistral-vibe', mistralPage('0 % utilisé', ''), { login: true }).authenticated, false);
+});
+
 test('the account portals never read another provider page', () => {
   const text = 'Included usage\n1,392 / 20,000 AI credits\nUsage de Vibe inclus\n0,09 €\n255 €';
   for (const id of ['copilot', 'mistral-vibe']) {

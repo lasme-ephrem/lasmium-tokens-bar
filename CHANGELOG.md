@@ -1,5 +1,20 @@
 # Historique des versions
 
+## 0.6.27 — 16 décembre 2026
+
+Version **corrective** : Mistral Vibe se lit de nouveau.
+
+- La console Mistral (Admin → Abonnement) n'affiche plus l'usage Vibe inclus en
+  euros (« 0,09 € / 255 € ») mais en pourcentage (« 0 % utilisé ·
+  Réinitialisation dans 15 jours »). Le lecteur ne trouvait plus de montants et
+  affichait « quota indisponible » depuis le 16 décembre, session pourtant
+  valide. Il lit désormais ce pourcentage, en français comme en anglais.
+- La remise à zéro est le 1er du mois civil suivant, retenue seulement quand le
+  délai affiché par Mistral la confirme ; sinon aucune date n'est inventée.
+- Le bloc « Utilisation incluse de l'API », de même forme, n'est jamais lu à la
+  place de Vibe. L'ancien format en euros reste lu s'il revient.
+- Aucune reconnexion nécessaire : la session Mistral existante est conservée.
+
 ## 0.6.26 — 13 décembre 2026
 
 Version **retrait de RightNow** : le service (ex-RunInfra) ne propose plus de
