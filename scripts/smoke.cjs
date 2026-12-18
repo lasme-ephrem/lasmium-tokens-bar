@@ -568,8 +568,10 @@ const fontBytes = await fs.readFile(fontFile);
   });
   assert.ok(Math.abs(quickBounds.width - 360) <= 4 && Math.abs(quickBounds.height - 660) <= 4, `taille de fenêtre inattendue : ${JSON.stringify(quickBounds)}`);
   assert.equal(await quick.locator('.quick-row').count(), 10);
-  // Ordre de l'inventaire : abonnements en tête, puis API (aucun classement).
-  assert.deepEqual(await quick.locator('.quick-row').evaluateAll(rows => rows.map(row => row.dataset.provider)), ['openai', 'claude', 'grok', 'antigravity', 'zai', 'opencode-go', 'copilot', 'mistral-vibe', 'openrouter', 'deepseek']);
+  // Abonnements sans relevé (tous « Indisponible ») : le tri stable garde l'ordre
+  // de l'inventaire. API : DeepSeek (54,76 $) passe avant OpenRouter (74,50 $),
+  // même niveau « Suffisant », plus petite valeur d'abord.
+  assert.deepEqual(await quick.locator('.quick-row').evaluateAll(rows => rows.map(row => row.dataset.provider)), ['openai', 'claude', 'grok', 'antigravity', 'zai', 'opencode-go', 'copilot', 'mistral-vibe', 'deepseek', 'openrouter']);
   assert.deepEqual(await quick.locator('.quick-group-title').allTextContents(), ['Abonnements', 'API']);
   assert.match(await quick.locator('.quick-count').innerText(), /10 comptes · 8 abonnements · 2 API/);
   assert.match(await quick.locator('.quick-refresh-status').innerText(), /Actualisation désactivée/);
@@ -801,6 +803,12 @@ const fontBytes = await fs.readFile(fontFile);
   assert.match(await quick.locator('[data-provider="openrouter"] .quick-level').innerText(), /Épuisé/);
   assert.match(await quick.locator('[data-provider="deepseek"] .quick-level').innerText(), /Critique/);
   assert.match(await quick.locator('[data-provider="copilot"] .quick-level').innerText(), /Bas/);
+  // Tri du plus bas au plus haut, dans chaque groupe : Antigravity (Critique, 0 %)
+  // puis Copilot (Bas, 20 %) en tête des abonnements ; OpenRouter (Épuisé) avant
+  // DeepSeek (Critique) ; les lignes sans relevé restent en fin de groupe.
+  const sortedRows = await quick.locator('.quick-row').evaluateAll(rows => rows.map(row => row.dataset.provider));
+  assert.deepEqual(sortedRows.slice(0, 2), ['antigravity', 'copilot'], `ordre du widget : ${sortedRows}`);
+  assert.deepEqual(sortedRows.slice(-2), ['openrouter', 'deepseek'], `ordre des API : ${sortedRows}`);
   // Antigravity : le chip de ligne est le niveau agrégé (Critique), mais chaque
   // fenêtre épuisée reste lisible dans sa propre ligne (Gemini · Hebdo 0 %).
   assert.match(await quick.locator('[data-provider="antigravity"] .quick-level').innerText(), /Critique/);

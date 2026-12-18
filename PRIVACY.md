@@ -1,6 +1,6 @@
 # Confidentialité — Lasmium TOKENS-HUB
 
-Ce document décrit le comportement de la version **0.6.27** ; la version
+Ce document décrit le comportement de la version **0.6.28** ; la version
 installée est affichée dans les réglages de l'application.
 
 Lasmium TOKENS-HUB est une application **locale pour Windows x64**. Elle ne dispose
@@ -85,7 +85,7 @@ Il ne faut jamais partager ni synchroniser ce dossier.
   0.6.17) et Ollama (retiré en 0.6.22) sont effacées au démarrage : fiche,
   historique, santé et cooldowns après une sauvegarde de l'état, puis partition
   Electron `persist:ollama-account` et profil `account-browsers/ollama`. Celles
-  de RightNow (retiré en 0.6.27) le sont de la même façon, clé API comprise.
+  de RightNow (retiré en 0.6.28) le sont de la même façon, clé API comprise.
 
 ## 3 ter. Lancement au démarrage
 

@@ -11,7 +11,8 @@
 'use strict';
 
 /* ------------------------------------------------------------------ *
- * Widget compact : simple liste abonnements puis API (aucune recommandation)
+ * Widget compact : abonnements puis API, chacun du plus bas au plus haut
+ * (niveau puis plus petite valeur ; aucune recommandation)
  * ------------------------------------------------------------------ */
 // Widget compact vertical : chaque abonnement affiche TOUTES ses fenêtres et
 // chaque API tous ses soldes. Aucune agrégation ni « +N » ne masque une donnée.
@@ -38,6 +39,25 @@ function quickApiFacts(provider) {
   return balances.map(balance => quickFact(balance.currency,
     money(balance.remaining, balance.currency),
     ResourceLevels.level(balance.remaining, balance.currency)));
+}
+// Clé de tri du widget : niveau de la pastille et plus petite valeur affichée
+// (pourcentage pour un abonnement ; solde, en USD de préférence, pour une API).
+function quickSortKey(provider) {
+  const level = providerResourceLevel(provider);
+  if (provider.type === 'api') {
+    const balances = (Array.isArray(provider.snapshot?.balances) ? provider.snapshot.balances : [])
+      .filter(balance => typeof balance.remaining === 'number' && Number.isFinite(balance.remaining));
+    const usd = balances.filter(balance => balance.currency === 'USD');
+    const values = (usd.length ? usd : balances).map(balance => balance.remaining);
+    return { level, lowest: values.length ? Math.min(...values) : null };
+  }
+  const values = quotaStatusPeriods(provider).map(period => period.quota?.remaining)
+    .filter(value => typeof value === 'number' && Number.isFinite(value))
+    .map(value => Math.max(0, Math.min(100, value)));
+  return { level, lowest: values.length ? Math.min(...values) : null };
+}
+function quickSortedRows(providers) {
+  return ResourceLevels.sortByRemaining(providers, quickSortKey);
 }
 function quickChip(levelName, unit = '%') {
   return levelPill(levelName, unit, 'quick-level');

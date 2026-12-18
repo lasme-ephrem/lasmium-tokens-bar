@@ -9,7 +9,7 @@ manière de signaler une vulnérabilité.
 
 | Version | Support sécurité |
 | --- | --- |
-| 0.6.x (branche `main`) | oui — dernière version publiée : 0.6.27 |
+| 0.6.x (branche `main`) | oui — dernière version publiée : 0.6.28 |
 | 0.5.x et antérieures | non — mettre à jour vers la dernière version |
 
 Les correctifs de sécurité sont livrés dans la dernière version ; il n'existe
@@ -225,7 +225,7 @@ les tests destructifs contre des services tiers ne sont pas autorisés.
 
 ## 9. Historique
 
-- 2026-12 (version 0.6.27) : retrait de RightNow ; sa clé API chiffrée est
+- 2026-12 (version 0.6.28) : retrait de RightNow ; sa clé API chiffrée est
   effacée du disque au démarrage et `api.rightnowai.co` n'est plus contacté.
 - 2026-11 (version 0.6.9) : suivi local des dépenses API (montants seulement,
   aucune donnée de paiement) ; retrait des champs saisis à la main après une

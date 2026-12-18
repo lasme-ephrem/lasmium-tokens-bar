@@ -1,5 +1,20 @@
 # Historique des versions
 
+## 0.6.28 — 18 décembre 2026
+
+Version **widget trié** : dans le widget de la zone de notification, les
+abonnements puis les API vont **du plus bas au plus haut**.
+
+- Ordre : d'abord le niveau de la pastille (Épuisé, Critique, Bas, Suffisant,
+  puis Indisponible), puis la plus petite valeur affichée sur la ligne (fenêtre
+  la plus basse d'un abonnement, solde d'une API). Un service bloqué par une
+  fenêtre épuisée (OpenCode Go) reste en tête même si une autre fenêtre est à
+  100 %.
+- Abonnements et API restent dans deux groupes séparés : un pourcentage et un
+  solde en dollars ne se comparent pas.
+- À égalité (par exemple sans relevé), l'ordre de l'inventaire est conservé.
+  Le tableau de bord garde son ordre habituel.
+
 ## 0.6.27 — 16 décembre 2026
 
 Version **corrective** : Mistral Vibe se lit de nouveau.

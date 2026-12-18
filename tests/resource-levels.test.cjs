@@ -66,3 +66,38 @@ test('Text descriptions carry the threshold so colour is never the only signal',
   assert.equal(describe('unknown', '%'), 'Indisponible');
   assert.equal(describe('critical', 'EUR'), 'Critique');
 });
+
+// Widget : du plus bas au plus haut. Cas du 18 décembre 2026 (vidéo de
+// l'utilisateur) : l'ordre de l'inventaire cachait Grok épuisé en 3e position.
+test('sortByRemaining range du niveau le plus bas au plus haut, puis par plus petite valeur', () => {
+  const { sortByRemaining } = ResourceLevels;
+  const rows = [
+    { id: 'openai', level: 'healthy', lowest: 44 },
+    { id: 'claude', level: 'healthy', lowest: 94 },
+    { id: 'grok', level: 'empty', lowest: 0 },
+    { id: 'antigravity', level: 'healthy', lowest: 35 },
+    { id: 'opencode-go', level: 'low', lowest: 17 },
+    { id: 'copilot', level: 'critical', lowest: 6 },
+    { id: 'mistral-vibe', level: 'healthy', lowest: 96 },
+  ];
+  const before = structuredClone(rows);
+  assert.deepEqual(sortByRemaining(rows, row => row).map(row => row.id),
+    ['grok', 'copilot', 'opencode-go', 'antigravity', 'openai', 'claude', 'mistral-vibe']);
+  assert.deepEqual(rows, before, 'la liste d’origine n’est pas modifiée');
+  // API : DeepSeek bas avant OpenRouter suffisant.
+  assert.deepEqual(sortByRemaining([{ id: 'openrouter', level: 'healthy', lowest: 24.91 }, { id: 'deepseek', level: 'low', lowest: 3.63 }], row => row).map(row => row.id), ['deepseek', 'openrouter']);
+});
+
+test('sortByRemaining : le niveau prime, l’inconnu va en dernier, les ex æquo gardent l’ordre de l’inventaire', () => {
+  const { sortByRemaining } = ResourceLevels;
+  const ids = list => sortByRemaining(list, row => row).map(row => row.id);
+  // Un service bloqué (Épuisé) passe avant un « Bas » même si une de ses fenêtres est haute.
+  assert.deepEqual(ids([{ id: 'bas', level: 'low', lowest: 20 }, { id: 'bloque', level: 'empty', lowest: 100 }]), ['bloque', 'bas']);
+  // Sans relevé : en dernier, valeur absente après une valeur connue de même niveau.
+  assert.deepEqual(ids([{ id: 'vide', level: 'unknown', lowest: null }, { id: 'ok', level: 'healthy', lowest: 80 }, { id: 'nan', level: 'healthy', lowest: NaN }]), ['ok', 'nan', 'vide']);
+  // Ex æquo complets : ordre d'origine (tri stable).
+  assert.deepEqual(ids([{ id: 'a', level: 'unknown' }, { id: 'b', level: 'unknown' }, { id: 'c', level: 'unknown' }]), ['a', 'b', 'c']);
+  // Niveau inattendu ou clé absente : traité comme inconnu, jamais d'exception.
+  assert.deepEqual(sortByRemaining([{ id: 'x' }, { id: 'y' }], () => null).map(row => row.id), ['x', 'y']);
+  assert.deepEqual(ids([{ id: 'bizarre', level: 'nimporte' }, { id: 'ok', level: 'healthy', lowest: 50 }]), ['ok', 'bizarre']);
+});

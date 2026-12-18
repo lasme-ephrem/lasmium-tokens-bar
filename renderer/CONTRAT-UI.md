@@ -395,8 +395,10 @@ axe de graphique et boutons `primary`/`danger`. L'indicateur de focus est ≥ 3:
   `N comptes · X abonnements · Y API`, puis la liste :
   - titre `Abonnements` (11 px, capitales) et les abonnements actifs (6 en seed) ;
   - titre `API` et les accès API actifs (4 en seed), avec leur solde.
-  L'ordre suit l'inventaire ; aucun classement, aucune recommandation, aucun « À
-  utiliser maintenant / Puis ».
+  Dans chaque groupe, les lignes vont **du plus bas au plus haut** (0.6.28) : niveau
+  de la pastille (Épuisé, Critique, Bas, Suffisant, puis Indisponible), puis plus
+  petite valeur affichée (`ResourceLevels.sortByRemaining`, tri stable : à égalité,
+  ordre de l'inventaire). Aucune recommandation, aucun « À utiliser maintenant / Puis ».
 - **Lignes** : 36 px (plafond 40 px), contenu uniquement phrasing (`span`, `img`,
   `small`). Icône 20×20 px dans un carré de 24 px, nom 12 px tronqué par ellipsis,
   à droite une colonne de 186 px max : chip de niveau (11 px) puis **segments**

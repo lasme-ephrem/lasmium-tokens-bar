@@ -55,7 +55,7 @@ const rendererSharedGlobals = {
   favoriteButton: 'readonly', card: 'readonly', subscriptions: 'readonly', connections: 'readonly',
   graph: 'readonly', historyPage: 'readonly', updateSection: 'readonly', settingsPage: 'readonly',
   quickFact: 'readonly', quickSubscriptionFacts: 'readonly', quickApiFacts: 'readonly',
-  quickChip: 'readonly', quickDetailText: 'readonly', quickAccountRow: 'readonly', quickHeader: 'readonly',
+  quickChip: 'readonly', quickDetailText: 'readonly', quickAccountRow: 'readonly', quickSortKey: 'readonly', quickSortedRows: 'readonly', quickHeader: 'readonly',
   inputField: 'readonly', selectField: 'readonly', providerInfoBody: 'readonly',
   quotaWindowsNote: 'readonly', providerConnectionBody: 'readonly',
   BILLING_LABELS: 'readonly', renewalLabel: 'readonly', subscriptionOverdue: 'readonly',

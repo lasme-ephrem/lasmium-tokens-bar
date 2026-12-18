@@ -2,7 +2,7 @@
 
 Application desktop Windows pour suivre les abonnements, quotas et crédits de **dix fournisseurs d’IA**. Un tableau de bord et un widget dans la zone de notification regroupent les abonnements et les API avec leurs ressources restantes et leurs dates de réinitialisation.
 
-**Version 0.6.27 — 16 décembre 2026 :** **Mistral Vibe réparé** : la console Mistral affiche désormais l’usage Vibe inclus en « % utilisé » ; Lasmium le relit, avec la remise à zéro du 1er du mois. Détails dans [CHANGELOG.md](CHANGELOG.md).
+**Version 0.6.28 — 18 décembre 2026 :** **widget trié** : abonnements et API vont du plus bas au plus haut, pour voir d’un coup d’œil ce qui est épuisé ou presque. Détails dans [CHANGELOG.md](CHANGELOG.md).
 
 L’historique complet des versions est dans [CHANGELOG.md](CHANGELOG.md) ; chaque publication est consignée dans [docs/validations/](docs/validations/).
 
@@ -93,7 +93,7 @@ Pour une **API**, la fiche ne garde que la clé (onglet Connexion) et le **suivi
 - **Focus** : restauré après chaque rendu (navigation, filtres, fiches, synchronisation) ; sélection de texte préservée.
 - **ARIA** : navigation nommée, `aria-current`, onglets de fiche `role="tab"`, jauges `role="meter"` avec valeur textuelle, zone `aria-live` pour les annonces, `role="alert"` sur les erreurs de formulaire.
 - **Mouvement** : `prefers-reduced-motion` neutralise les transitions ; `forced-colors` renforce les bordures.
-- **Widget** : fenêtre **360 × 660 px**, une ligne verticale par fournisseur avec toutes ses fenêtres (Claude, Antigravity) et **tous les soldes API** ; icônes 18 px, chip de niveau et valeurs colorées ; les dix fournisseurs tiennent sans défilement (barre fine de 5 px seulement si la fenêtre est réduite ou la police agrandie). Une information unique reste sur la ligne d'en-tête.
+- **Widget** : fenêtre **360 × 660 px**, abonnements puis API, chacun rangé **du plus bas au plus haut** (Épuisé, Critique, Bas, Suffisant, puis la plus petite valeur), une ligne verticale par fournisseur avec toutes ses fenêtres (Claude, Antigravity) et **tous les soldes API** ; icônes 18 px, chip de niveau et valeurs colorées ; les dix fournisseurs tiennent sans défilement (barre fine de 5 px seulement si la fenêtre est réduite ou la police agrandie). Une information unique reste sur la ligne d'en-tête.
 - **Version** : affichée dynamiquement depuis l’IPC `app:info` (`app.getVersion()`), jamais codée en dur.
 
 ## Données et confidentialité

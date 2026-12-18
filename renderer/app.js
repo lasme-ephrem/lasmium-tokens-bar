@@ -105,9 +105,9 @@ function renderQuick() {
   const token = captureFocus();
   const body = subscriptions.length || apis.length
     ? `${subscriptions.length
-      ? `<p class="quick-group-title">Abonnements</p>${subscriptions.map(quickAccountRow).join('')}`
+      ? `<p class="quick-group-title">Abonnements</p>${quickSortedRows(subscriptions).map(quickAccountRow).join('')}`
       : ''}${apis.length
-      ? `<p class="quick-group-title">API</p>${apis.map(quickAccountRow).join('')}`
+      ? `<p class="quick-group-title">API</p>${quickSortedRows(apis).map(quickAccountRow).join('')}`
       : ''}`
     : '<p class="hint quick-empty">Aucun compte à afficher.</p>';
   document.getElementById('app').innerHTML = '<main class="quick">'
