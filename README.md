@@ -2,7 +2,7 @@
 
 Application desktop Windows pour suivre les abonnements, quotas et crédits de **dix fournisseurs d’IA**. Un tableau de bord et un widget dans la zone de notification regroupent les abonnements et les API avec leurs ressources restantes et leurs dates de réinitialisation.
 
-**Version 0.6.28 — 18 décembre 2026 :** **widget trié** : abonnements et API vont du plus bas au plus haut, pour voir d’un coup d’œil ce qui est épuisé ou presque. Détails dans [CHANGELOG.md](CHANGELOG.md).
+**Version 0.6.29 — 19 décembre 2026 :** **Antigravity réparé** : Antigravity 2.42 n’ouvre plus que du HTTP local ; Lasmium le relit de nouveau. Détails dans [CHANGELOG.md](CHANGELOG.md).
 
 L’historique complet des versions est dans [CHANGELOG.md](CHANGELOG.md) ; chaque publication est consignée dans [docs/validations/](docs/validations/).
 

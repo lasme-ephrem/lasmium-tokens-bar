@@ -1,5 +1,20 @@
 # Historique des versions
 
+## 0.6.29 — 19 décembre 2026
+
+Version **corrective** : Antigravity se lit de nouveau.
+
+- Antigravity 2.42 démarre son service local sans HTTPS
+  (`--https_server_port 0`) : son fichier `hub_<port>.json` indique
+  `httpsPort: 0` et le service ne répond plus qu'en HTTP. Lasmium excluait
+  justement ce port HTTP et interrogeait en HTTPS d'autres ports du processus :
+  « Lecture Antigravity impossible » depuis le 18 décembre au soir.
+- Le port HTTP du fichier hub est désormais interrogé en premier, en HTTP, dans
+  les mêmes limites qu'avant : `127.0.0.1` uniquement, port écouté par le
+  processus Antigravity vérifié, jeton du fichier de ce même processus. Les
+  versions qui ouvrent encore un port HTTPS gardent l'ancien comportement.
+- Aucune action nécessaire : garde Antigravity ouvert, la lecture reprend seule.
+
 ## 0.6.28 — 18 décembre 2026
 
 Version **widget trié** : dans le widget de la zone de notification, les

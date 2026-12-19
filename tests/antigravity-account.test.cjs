@@ -68,9 +68,9 @@ test('Discovery forces UTF-8, resolves listeners by PID and tolerates scalar por
  assert.match(DISCOVERY_COMMAND,/MSFT_NetTCPConnection/);
  assert.match(DISCOVERY_COMMAND,/netstat -ano/);
  const servers=await discoverServers({run:async()=>JSON.stringify({args:'--csrf_token=abcdefghijklmnop1234',ports:9222})});
- assert.deepEqual(servers,[{port:9222,csrf:'abcdefghijklmnop1234'}]);
+ assert.deepEqual(servers,[{port:9222,protocol:'https',csrf:'abcdefghijklmnop1234'}]);
  const many=await discoverServers({run:async()=>JSON.stringify([{args:'--csrf_token abcdefghijklmnop1234',ports:[9222,9223,9223,0,70000]},{args:'no-token',ports:[9224]},null])});
- assert.deepEqual(many,[{port:9222,csrf:'abcdefghijklmnop1234'},{port:9223,csrf:'abcdefghijklmnop1234'}]);
+ assert.deepEqual(many,[{port:9222,protocol:'https',csrf:'abcdefghijklmnop1234'},{port:9223,protocol:'https',csrf:'abcdefghijklmnop1234'}]);
  // Ports are resolved per PID: fixture of a real per-PID listener output.
  const byPid=await discoverServers({run:async()=>JSON.stringify({args:'--csrf_token bc938a61-e2fc-49cf-b70d-12d842ba8d9f --https_server_port 0',ports:[53733,49985,61570]})});
  assert.deepEqual(byPid.map(server=>server.port),[53733,49985,61570]);
@@ -111,6 +111,31 @@ test('Antigravity 2.34+ : jeton lu dans daemon/hub_<port>.json du seul service v
  // Lecture des fichiers en échec : même diagnostic, jamais d'exception brute.
  const failing=await discoverServers({run:async()=>JSON.stringify({pid:12256,args,ports:[57513]}),readHubs:async()=>{throw new Error('EACCES')}}).then(()=>null,e=>e);
  assert.equal(failing&&failing.code,'ANTIGRAVITY_NO_PORTS');
+});
+// Cas réel du 19 décembre 2026 : Antigravity 2.42.0 (`--https_server_port 0`)
+// n'ouvre plus de HTTPS. Le fichier hub porte `httpsPort: 0` ; seul `httpPort`,
+// en HTTP, répond au quota. L'ancien lecteur l'excluait et échouait partout.
+test('Antigravity 2.42+ : sans HTTPS, le port HTTP du fichier hub est utilisé en HTTP, en premier',async()=>{
+ const token='0f8c2a4e-9b1d-4c3e-8a7f-6d5e4c3b2a10';
+ const args='language_server.exe --standalone --override_ide_name antigravity --subclient_type hub --override_ide_version 2.42.0 --https_server_port 0 --http_server_port 0';
+ const hubs=[
+  {pid:9412,httpsPort:49244,httpPort:49245,lsVersion:'2.34.0',csrfToken:'ancien-jeton-de-session-morte-1234'},
+  {pid:69652,httpsPort:0,httpPort:56573,lsVersion:'2.42.0',csrfToken:token,subclientType:'hub'},
+ ];
+ const servers=await discoverServers({run:async()=>JSON.stringify({pid:69652,args,ports:[56573,58348,64279]}),readHubs:async()=>hubs});
+ assert.deepEqual(servers.map(s=>[s.port,s.protocol]),[[56573,'http'],[58348,'https'],[64279,'https']]);
+ assert.ok(servers.every(s=>s.csrf===token),'jamais le jeton d’une ancienne session');
+ // Port HTTP du fichier non écouté par le processus vérifié : jamais utilisé.
+ const notOwned=await discoverServers({run:async()=>JSON.stringify({pid:69652,args,ports:[58348]}),readHubs:async()=>hubs});
+ assert.deepEqual(notOwned.map(s=>[s.port,s.protocol]),[[58348,'https']]);
+ // Avec un port HTTPS valide, le port HTTP reste exclu (comportement 2.34).
+ const both=await discoverServers({run:async()=>JSON.stringify({pid:69652,args,ports:[56573,56572]}),readHubs:async()=>[{...hubs[1],httpsPort:56572}]});
+ assert.deepEqual(both.map(s=>[s.port,s.protocol]),[[56572,'https']]);
+ // Le lecteur suit le protocole annoncé, port HTTP en tête.
+ const seen=[];
+ const snapshot=await fetchAntigravityQuota({discover:async()=>servers,request:async server=>{seen.push(server.protocol+':'+server.port);if(server.protocol!=='http')throw new Error('EPROTO');return {response:{groups:[{buckets:[{bucketId:'gemini-weekly',window:'weekly',remainingFraction:0.19,resetTime:'2026-12-22T00:00:00Z'}]}]}};}});
+ assert.deepEqual(seen,['http:56573']);
+ assert.equal(snapshot.quotaRemaining,19);
 });
 test('readHubFiles ne lit que les petits fichiers hub_<port>.json du dossier, sans échouer',async t=>{
  const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
